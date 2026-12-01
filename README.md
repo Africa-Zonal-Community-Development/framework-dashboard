@@ -66,6 +66,20 @@ Numbers can be typed as `143468`, `143,468`, `143'468` or `85%`. **Enter** moves
 
 The public dashboard reads the live database, so saved edits appear on the next page load. If the database can't be reached, the page falls back to the bundled snapshot in `data/azf-data.js`.
 
+### Updating results from Excel
+
+The **Excel import** tab is for bulk updates, such as a territory's late report.
+
+1. **Download the template.** Choose all territories (one column per territory) or a single territory (the easiest to send to a territory). It can start with the current figures or empty boxes. People fill only the yellow boxes: numbers as plain numbers, percentages as 0–100, and "Yes = 1" indicators as 1. A hidden `_meta` sheet records which template it is and when it was made.
+2. **Upload the completed .xlsx.** It is read in the browser; nothing is saved yet. Empty boxes leave figures unchanged unless "Empty boxes clear existing figures" is ticked.
+3. **Check and save.** Every difference from the live data is listed with checks:
+   - **Can't import (cannot be ticked):** text instead of a number, a percentage outside 0–100, a negative number, or a Yes/No value other than 1.
+   - **To double-check:** about 10× higher or lower than now, less than half of now, decimals in a count, or a cleared figure.
+   - **Left unticked:** a figure that someone changed in the console after the template was made.
+   - **Zone totals:** for number and Yes/No indicators, zone totals are updated to the sum of territories (this can be switched off). Zone percentages come from the "Zone total 2026" column of the all-territories template.
+
+Saved changes go through the same database rules as manual edits, so each one appears in the Activity log under the admin's email. On the Territory results tab you can also paste a column copied from Excel into the first box; it fills the boxes below it.
+
 ### One-time Supabase setup (dashboard settings)
 
 These settings can't be made from code. They are done once in the Supabase dashboard for the project:

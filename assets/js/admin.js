@@ -130,6 +130,7 @@
     DB.territories = r[0].data; DB.indicators = r[1].data; DB.results = r[2].data; DB.admins = r[3].data;
     if (!curKey || !DB.indicators.some(function (d) { return d.key === curKey; })) curKey = DB.indicators.length ? DB.indicators[0].key : null;
     drawIndList(); fillIndForm(); drawResSelect(); drawRes(); drawTty(); drawAdmins();
+    document.dispatchEvent(new CustomEvent('azf:data'));
   }
   var indByKey = function (k) { return DB.indicators.find(function (d) { return d.key === k; }); };
 
@@ -546,6 +547,42 @@
     });
     download('azf-results.csv', '﻿' + lines.join('\r\n'), 'text/csv');
   });
+
+  // Paste a block copied from Excel: fills this box and the ones below it (and the note column if two columns are copied)
+  $('res-body').addEventListener('paste', function (e) {
+    var inp = e.target;
+    if (inp.tagName !== 'INPUT') return;
+    var text = (e.clipboardData || window.clipboardData).getData('text');
+    if (!/[\t\n]/.test(text.replace(/\r?\n$/, ''))) return; // a single value: let the browser paste it normally
+    e.preventDefault();
+    var lines = text.replace(/\r/g, '').replace(/\n+$/, '').split('\n');
+    var td = inp.closest('td'), tr = td.parentElement;
+    var ci = Array.prototype.indexOf.call(tr.children, td);
+    var filled = 0, row = tr;
+    for (var i = 0; i < lines.length && row; i++) {
+      var cells = lines[i].split('\t');
+      for (var c = 0; c < cells.length && ci + c <= 2; c++) {
+        var box = row.children[ci + c] && row.children[ci + c].querySelector('input');
+        if (box) { box.value = cells[c].trim(); box.dispatchEvent(new Event('input', { bubbles: true })); }
+      }
+      filled++;
+      row = row.nextElementSibling;
+      while (row && !row.dataset.key) row = row.nextElementSibling;
+    }
+    var left = lines.length - filled;
+    msg('res-msg', 'Pasted ' + filled + ' row' + (filled === 1 ? '' : 's') + (left > 0 ? '. ' + left + ' extra line' + (left === 1 ? ' was' : 's were') + ' left out because the table ended.' : '.') + ' Check the yellow rows, then save.', left > 0 ? 'err' : 'ok');
+  });
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-goto]');
+    if (b) { var t = $(b.dataset.goto); if (t) openTab(t, true); }
+  });
+
+  // Shared with admin-import.js
+  window.AZF_ADMIN = {
+    sb: sb, DB: DB, SO: SO, el: el, msg: msg, say: say, errText: errText, when: when,
+    reload: function () { return loadAll(); }, me: function () { return me; },
+    resDirty: function () { return RES.dirty; }
+  };
 
   // ---------- start ----------
   sb.auth.getSession().then(function (r) {

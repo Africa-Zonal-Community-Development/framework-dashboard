@@ -8,8 +8,8 @@
   <meta name="robots" content="noindex, nofollow">
   <title>Admin console — AZF Framework Dashboard</title>
   <link rel="icon" href="assets/img/tsa-shield.png">
-  <link rel="stylesheet" href="assets/css/style.css?v=20261120m">
-  <link rel="stylesheet" href="assets/css/admin.css?v=20261120m">
+  <link rel="stylesheet" href="assets/css/style.css?v=20261201a">
+  <link rel="stylesheet" href="assets/css/admin.css?v=20261201a">
 </head>
 <body class="admin">
   <a class="skip-link" href="#main">Skip to main content</a>
@@ -57,6 +57,7 @@
       <nav class="tabs" role="tablist" aria-label="Admin sections">
         <button role="tab" id="tab-ind" aria-controls="p-ind" aria-selected="true">Indicators</button>
         <button role="tab" id="tab-res" aria-controls="p-res" aria-selected="false" tabindex="-1">Territory results</button>
+        <button role="tab" id="tab-imp" aria-controls="p-imp" aria-selected="false" tabindex="-1">Excel import</button>
         <button role="tab" id="tab-tty" aria-controls="p-tty" aria-selected="false" tabindex="-1">Territories</button>
         <button role="tab" id="tab-adm" aria-controls="p-adm" aria-selected="false" tabindex="-1">Admins</button>
         <button role="tab" id="tab-log" aria-controls="p-log" aria-selected="false" tabindex="-1">Activity</button>
@@ -134,6 +135,7 @@
           </div>
           <div class="res-context" id="res-context" aria-live="polite"></div>
           <p class="hint-sm">Type numbers as you like: <code>143468</code>, <code>143,468</code>, <code>143'468</code> or <code>85%</code> all work. Press <kbd>Enter</kbd> to move to the next row. Leave a box empty if it wasn't reported. Changed rows turn yellow until you save.</p>
+          <p class="hint-sm"><strong>Faster:</strong> copy a column of numbers from Excel and paste it into the first box. It fills the boxes below in order (two copied columns fill value and note). For a whole report, use <button type="button" class="linkish" data-goto="tab-imp">Excel import</button>.</p>
           <form id="res-form" novalidate>
             <div class="table-scroll" role="region" aria-label="Results to edit (scrollable)" tabindex="0">
               <table class="edit-table res-table">
@@ -154,6 +156,71 @@
             <summary>Change history for these results</summary>
             <ul class="hist" id="res-hist"></ul>
           </details>
+        </div>
+      </div>
+
+      <!-- Excel import -->
+      <div class="panel" role="tabpanel" id="p-imp" aria-labelledby="tab-imp" hidden>
+        <div class="card">
+          <h2>Update results from Excel</h2>
+          <p class="cap">Download the standard template, fill it in (or send it to a territory), then upload it here. You see every change before anything is saved, and each saved change is recorded in the Activity log under your name.</p>
+
+          <ol class="imp-steps">
+            <li class="imp-step">
+              <h3><span class="step-n" aria-hidden="true">1</span> Download the template</h3>
+              <div class="imp-grid">
+                <div class="fld">
+                  <label class="lbl" for="tpl-scope">Template for</label>
+                  <select class="inp" id="tpl-scope"><option value="">All territories (one column per territory)</option></select>
+                </div>
+                <fieldset class="seg seg-sm">
+                  <legend class="lbl">Start with</legend>
+                  <label><input type="radio" name="tpl-fill" value="current" checked> Current figures</label>
+                  <label><input type="radio" name="tpl-fill" value="empty"> Empty boxes</label>
+                </fieldset>
+              </div>
+              <div class="row-btns">
+                <button class="btn btn-primary" type="button" id="tpl-dl">Download Excel template</button>
+              </div>
+              <p class="hint-sm">Fill only the yellow boxes. Don't change the codes, headings or sheet names. A one-territory template is the easiest to send to a territory to complete.</p>
+              <p class="msg" id="tpl-msg" role="status"></p>
+            </li>
+
+            <li class="imp-step">
+              <h3><span class="step-n" aria-hidden="true">2</span> Upload the completed file</h3>
+              <div class="drop" id="imp-drop">
+                <input type="file" id="imp-file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" class="sr-only">
+                <label for="imp-file" class="btn btn-ghost-dark">Choose Excel file (.xlsx)</label>
+                <span class="drop-hint">or drag it here</span>
+              </div>
+              <label class="chk"><input type="checkbox" id="imp-blank"> <span>Empty boxes clear existing figures <span class="seg-hint">(when off, empty boxes leave figures unchanged)</span></span></label>
+              <p class="msg" id="imp-msg" role="status"></p>
+            </li>
+
+            <li class="imp-step" id="imp-review" hidden>
+              <h3><span class="step-n" aria-hidden="true">3</span> Check and save</h3>
+              <div class="imp-sum" id="imp-sum"></div>
+              <div class="imp-tools">
+                <label class="chk"><input type="checkbox" id="imp-all-rows"> <span>Also show unchanged figures</span></label>
+                <label class="chk"><input type="checkbox" id="imp-zone" checked> <span>Update zone totals (number indicators: sum of territories)</span></label>
+              </div>
+              <div class="table-scroll imp-scroll" role="region" aria-label="Changes found in the file (scrollable)" tabindex="0">
+                <table class="edit-table imp-table">
+                  <caption class="sr-only">Changes found in the file</caption>
+                  <thead><tr><th scope="col"><input type="checkbox" id="imp-check-all" aria-label="Select all changes" checked></th><th scope="col">Indicator</th><th scope="col">Territory</th><th scope="col" class="r">Now</th><th scope="col" class="r">From file</th><th scope="col">Check</th></tr></thead>
+                  <tbody id="imp-body"></tbody>
+                </table>
+              </div>
+              <div id="imp-zones"></div>
+              <div id="imp-skipped"></div>
+              <div class="save-bar">
+                <span class="dirty-count on" id="imp-count"></span>
+                <button class="btn btn-primary" type="button" id="imp-save">Save selected changes</button>
+                <button class="btn btn-ghost-dark" type="button" id="imp-cancel">Cancel</button>
+              </div>
+              <p class="msg" id="imp-save-msg" role="status"></p>
+            </li>
+          </ol>
         </div>
       </div>
 
@@ -245,7 +312,8 @@
   </footer>
 
   <script src="assets/vendor/supabase-2.119.2.min.js"></script>
-  <script src="assets/js/config.js?v=20261120m"></script>
-  <script src="assets/js/admin.js?v=20261120m"></script>
+  <script src="assets/js/config.js?v=20261201a"></script>
+  <script src="assets/js/admin.js?v=20261201a"></script>
+  <script src="assets/js/admin-import.js?v=20261201a"></script>
 </body>
 </html>

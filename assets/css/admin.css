@@ -134,3 +134,61 @@ textarea.inp { min-height: 80px; resize: vertical; line-height: 1.45; }
 }
 .btn[hidden] { display: none; }
 .save-bar + .msg { margin-top: 4px; }
+
+/* Excel import */
+.linkish { all: unset; color: var(--navy); font-weight: 700; text-decoration: underline; cursor: pointer; }
+.linkish:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.imp-steps { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 14px; }
+.imp-step { border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
+.imp-step[hidden] { display: none; }
+.imp-step h3 { display: flex; align-items: center; gap: 10px; margin: 0 0 6px; font-size: 1.05rem; }
+.step-n { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--navy); color: #fff; font-size: .9rem; flex: 0 0 auto; }
+.imp-grid { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 16px; align-items: end; }
+.seg-sm { margin: 0; }
+.seg-sm label { min-height: 44px; font-size: .86rem; }
+.drop { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 18px; margin-top: 8px; border: 2px dashed #8DA4B5; border-radius: 12px; background: #F7FAFC; }
+.drop.over { border-color: var(--navy); background: var(--ice); }
+.drop label.btn { cursor: pointer; }
+.drop input:focus-visible + label { outline: 3px solid var(--focus); outline-offset: 2px; }
+.drop-hint { color: var(--muted); font-size: .88rem; }
+.chk { display: flex; align-items: flex-start; padding: 10px 0; gap: 8px; min-height: 44px; font-size: .88rem; font-weight: 600; cursor: pointer; }
+.chk input { width: 20px; height: 20px; margin: 1px 0 0; accent-color: var(--navy); flex: 0 0 auto; }
+.imp-tools { display: flex; flex-wrap: wrap; gap: 0 22px; }
+.imp-file { margin: 0 0 8px; font-size: .9rem; overflow-wrap: anywhere; }
+.chips { list-style: none; display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 6px; padding: 0; }
+.chip { padding: 4px 10px; border-radius: 99px; background: #EEF3F7; font-size: .8rem; font-weight: 700; color: var(--ink); }
+.chip-new { background: #E2F3E8; color: #1E6B3E; }
+.chip-changed { background: #FFF1C7; color: #6E4B00; }
+.chip-clear, .chip-warn { background: #FDE9DA; color: #8A3D0A; }
+.chip-err { background: #FBE1DC; color: #9B2414; }
+.imp-scroll { max-height: 60vh; overflow: auto; margin-top: 6px; }
+.imp-table th, .imp-table td { font-size: .84rem; }
+.imp-table .r { text-align: right; }
+.imp-table td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.imp-table td.strong { font-weight: 800; }
+.imp-table td.imp-pick { width: 36px; }
+.imp-table td.imp-pick input, #imp-check-all { width: 20px; height: 20px; accent-color: var(--navy); }
+.imp-table tbody th.tname { background: transparent; color: var(--ink); position: static; font-size: .84rem; font-weight: 400; min-width: 220px; }
+.imp-table th.tname .k { font-weight: 800; color: var(--navy); }
+.imp-table tr.imp-same td, .imp-table tr.imp-same th { color: var(--muted); }
+.imp-table tr.lvl-warn td, .imp-table tr.lvl-warn th { background: #FFF6E5; }
+.imp-table tr.lvl-err td, .imp-table tr.lvl-err th { background: #FDEDEA; }
+.imp-table td.empty { text-align: center; color: var(--muted); padding: 18px; }
+.imp-note { display: block; font-weight: 400; font-size: .76rem; color: var(--muted); white-space: normal; text-align: left; }
+.tag { display: inline-block; padding: 1px 8px; border-radius: 99px; font-size: .72rem; font-weight: 800; background: #EEF3F7; margin: 0 4px 2px 0; }
+.tag-new { background: #E2F3E8; color: #1E6B3E; }
+.tag-changed { background: #FFF1C7; color: #6E4B00; }
+.tag-clear { background: #FDE9DA; color: #8A3D0A; }
+.tag-error { background: #FBE1DC; color: #9B2414; }
+.flag { display: block; font-size: .76rem; color: #8A3D0A; font-weight: 600; }
+.flag-err { color: #9B2414; }
+#imp-zones h4, #imp-skipped h4 { margin: 14px 0 4px; color: var(--navy); font-size: .92rem; }
+.zone-list, .skip-list { margin: 0; padding-left: 18px; font-size: .84rem; line-height: 1.5; }
+.zone-list li.lvl-warn { color: #8A3D0A; }
+.zone-list .flag { display: inline; margin-left: 6px; }
+@media (max-width: 760px) {
+  .imp-grid { grid-template-columns: 1fr; }
+  .imp-table td.imp-pick { width: auto; }
+  .imp-table .r { text-align: left; }
+  .imp-note { text-align: left; }
+}
