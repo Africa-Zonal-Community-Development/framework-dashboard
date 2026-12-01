@@ -8,8 +8,8 @@
   <meta name="robots" content="noindex, nofollow">
   <title>Admin console — AZF Framework Dashboard</title>
   <link rel="icon" href="assets/img/tsa-shield.png">
-  <link rel="stylesheet" href="assets/css/style.css?v=20261201a">
-  <link rel="stylesheet" href="assets/css/admin.css?v=20261201a">
+  <link rel="stylesheet" href="assets/css/style.css?v=20261201b">
+  <link rel="stylesheet" href="assets/css/admin.css?v=20261201b">
 </head>
 <body class="admin">
   <a class="skip-link" href="#main">Skip to main content</a>
@@ -54,11 +54,17 @@
     <!-- ===== Console ===== -->
     <section id="console" hidden aria-labelledby="console-h">
       <h1 id="console-h" class="sr-only">Admin console</h1>
+      <div class="year-bar" id="year-bar">
+        <label class="lbl" for="work-year">Working on year</label>
+        <select class="inp" id="work-year"></select>
+        <span class="year-status" id="work-year-status" aria-live="polite"></span>
+      </div>
       <nav class="tabs" role="tablist" aria-label="Admin sections">
         <button role="tab" id="tab-ind" aria-controls="p-ind" aria-selected="true">Indicators</button>
         <button role="tab" id="tab-res" aria-controls="p-res" aria-selected="false" tabindex="-1">Territory results</button>
         <button role="tab" id="tab-imp" aria-controls="p-imp" aria-selected="false" tabindex="-1">Excel import</button>
         <button role="tab" id="tab-tty" aria-controls="p-tty" aria-selected="false" tabindex="-1">Territories</button>
+        <button role="tab" id="tab-yrs" aria-controls="p-yrs" aria-selected="false" tabindex="-1">Years</button>
         <button role="tab" id="tab-adm" aria-controls="p-adm" aria-selected="false" tabindex="-1">Admins</button>
         <button role="tab" id="tab-log" aria-controls="p-log" aria-selected="false" tabindex="-1">Activity</button>
         <button role="tab" id="tab-exp" aria-controls="p-exp" aria-selected="false" tabindex="-1">Export</button>
@@ -91,13 +97,17 @@
               <div class="fld"><label class="lbl" for="f-er-name">Expected result name</label><input class="inp" id="f-er-name"></div>
               <div class="fld wide"><label class="lbl" for="f-ind">Short label (shown in tables)</label><input class="inp" id="f-ind" required></div>
               <div class="fld wide"><label class="lbl" for="f-full">Full indicator text</label><textarea class="inp" id="f-full" rows="3"></textarea></div>
-              <div class="fld"><label class="lbl" for="f-z25">Zone total 2025</label><input class="inp" id="f-z25" type="number" step="any" inputmode="decimal"></div>
-              <div class="fld"><label class="lbl" for="f-z26">Zone total 2026</label><input class="inp" id="f-z26" type="number" step="any" inputmode="decimal"></div>
-              <div class="fld wide"><label class="lbl" for="f-note">2026 note / qualitative summary</label><textarea class="inp" id="f-note" rows="4"></textarea></div>
+              <div class="fld wide">
+                <table class="edit-table zone-edit">
+                  <caption class="lbl">Zone totals by year</caption>
+                  <thead><tr><th scope="col">Year</th><th scope="col">Zone total</th><th scope="col">Note / qualitative summary</th></tr></thead>
+                  <tbody id="zone-body"></tbody>
+                </table>
+              </div>
               <div class="fld"><label class="lbl" for="f-sdg">SDG targets</label><input class="inp" id="f-sdg"></div>
               <div class="fld"><label class="lbl" for="f-gm">Global Manual link</label><input class="inp" id="f-gm"></div>
             </div>
-            <p class="hint-sm">Percentages are entered as 0–100 (e.g. 85 for 85%). Leave a total blank if not reported.</p>
+            <p class="hint-sm">Percentages are entered as 0–100 (e.g. 85 for 85%). Leave a total blank if not reported. Years not yet published are only visible to admins.</p>
             <div class="row-btns">
               <button class="btn btn-primary" type="submit">Save indicator</button>
               <button class="btn btn-danger" type="button" id="ind-del">Delete indicator</button>
@@ -111,7 +121,7 @@
       <!-- Territory results -->
       <div class="panel" role="tabpanel" id="p-res" aria-labelledby="tab-res" hidden>
         <div class="card">
-          <h2>Territory results</h2>
+          <h2>Territory results · <span data-wy>2026</span></h2>
           <fieldset class="seg" id="res-mode">
             <legend class="lbl">Enter results</legend>
             <label><input type="radio" name="res-mode" value="ind" checked> One indicator, all territories</label>
@@ -162,8 +172,8 @@
       <!-- Excel import -->
       <div class="panel" role="tabpanel" id="p-imp" aria-labelledby="tab-imp" hidden>
         <div class="card">
-          <h2>Update results from Excel</h2>
-          <p class="cap">Download the standard template, fill it in (or send it to a territory), then upload it here. You see every change before anything is saved, and each saved change is recorded in the Activity log under your name.</p>
+          <h2>Update <span data-wy>2026</span> results from Excel</h2>
+          <p class="cap">The template and the upload are for the year chosen in "Working on year" at the top. Download the standard template, fill it in (or send it to a territory), then upload it here. You see every change before anything is saved, and each saved change is recorded in the Activity log under your name.</p>
 
           <ol class="imp-steps">
             <li class="imp-step">
@@ -246,6 +256,25 @@
         </div>
       </div>
 
+      <!-- Years -->
+      <div class="panel" role="tabpanel" id="p-yrs" aria-labelledby="tab-yrs" hidden>
+        <div class="card">
+          <h2>Years</h2>
+          <p class="cap">The site covers 2025 (baseline zone totals) to 2028. Enter a year's figures while it is unpublished: only admins see it. Tick <strong>Published</strong> when the year is ready, and the public dashboard shows it (the newest published year opens first, with a year selector).</p>
+          <form id="yrs-form" novalidate>
+            <div class="table-scroll" role="region" aria-label="Years (scrollable)" tabindex="0">
+              <table class="edit-table">
+                <caption class="sr-only">Years</caption>
+                <thead><tr><th scope="col">Year</th><th scope="col">Published</th><th scope="col">Note</th><th scope="col">Figures entered</th></tr></thead>
+                <tbody id="yrs-body"></tbody>
+              </table>
+            </div>
+            <div class="row-btns"><button class="btn btn-primary" type="submit">Save years</button></div>
+            <p class="msg" id="yrs-msg" role="status"></p>
+          </form>
+        </div>
+      </div>
+
       <!-- Admins -->
       <div class="panel" role="tabpanel" id="p-adm" aria-labelledby="tab-adm" hidden>
         <div class="card narrow">
@@ -268,7 +297,7 @@
           <p class="cap">Every change to results, indicators, territories and admins is recorded automatically with who made it, when, and the old and new values.</p>
           <div class="log-tools">
             <div class="fld"><label class="lbl" for="log-filter">Show</label>
-              <select class="inp" id="log-filter"><option value="">All changes</option><option value="results" selected>Territory results</option><option value="indicators">Indicators</option><option value="territories">Territories</option><option value="admins">Admins</option></select></div>
+              <select class="inp" id="log-filter"><option value="">All changes</option><option value="results" selected>Territory results</option><option value="indicators">Indicators</option><option value="territories">Territories</option><option value="zone_totals">Zone totals</option><option value="years">Years</option><option value="admins">Admins</option></select></div>
             <div class="fld"><label class="lbl" for="log-who">By</label><select class="inp" id="log-who"><option value="">Anyone</option></select></div>
             <div class="row-btns">
               <button type="button" class="btn btn-ghost-dark btn-sm" id="log-refresh">Refresh</button>
@@ -312,8 +341,8 @@
   </footer>
 
   <script src="assets/vendor/supabase-2.119.2.min.js"></script>
-  <script src="assets/js/config.js?v=20261201a"></script>
-  <script src="assets/js/admin.js?v=20261201a"></script>
-  <script src="assets/js/admin-import.js?v=20261201a"></script>
+  <script src="assets/js/config.js?v=20261201b"></script>
+  <script src="assets/js/admin.js?v=20261201b"></script>
+  <script src="assets/js/admin-import.js?v=20261201b"></script>
 </body>
 </html>

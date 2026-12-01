@@ -113,3 +113,4 @@
 .sheet:first-of-type { gap: 5.6mm; }
 .sheet:first-of-type .s-oc li { font-size: 7.3pt; }
 .sheet:last-of-type { gap: 2.6mm; }
+.sum-btns .btn-link[hidden] { display: none; }

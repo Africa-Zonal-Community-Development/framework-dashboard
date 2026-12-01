@@ -91,7 +91,7 @@
     var ws = wb.addWorksheet('Read me', { properties: { tabColor: { argb: 'FFE30613' } } });
     ws.getColumn(1).width = 110;
     var lines = [
-      ['AZF results 2026 · update template', { bold: true, size: 16, color: { argb: C.navy } }],
+      ['AZF results ' + A.year() + ' · update template', { bold: true, size: 16, color: { argb: C.navy } }],
       ['For: ' + scopeLabel + '   ·   Made ' + today() + ' from the AZF admin console', { italic: true, color: { argb: 'FF5B6B78' } }],
       [''],
       ['How to fill it in', { bold: true, size: 12, color: { argb: C.navy } }],
@@ -113,7 +113,7 @@
   function addMeta(wb, kind, tty) {
     var ws = wb.addWorksheet('_meta', { state: 'veryHidden' });
     ws.addRow(['template', TEMPLATE_ID]); ws.addRow(['version', TEMPLATE_VERSION]); ws.addRow(['kind', kind]);
-    ws.addRow(['tty', tty || '']); ws.addRow(['made', new Date().toISOString()]); ws.addRow(['by', A.me() || '']);
+    ws.addRow(['tty', tty || '']); ws.addRow(['year', A.year()]); ws.addRow(['made', new Date().toISOString()]); ws.addRow(['by', A.me() || '']);
   }
 
   function buildAll(wb, prefill) {
@@ -122,11 +122,11 @@
     ['Results', 'Notes'].forEach(function (name, si) {
       var notes = si === 1;
       var ws = wb.addWorksheet(name, { views: [{ state: 'frozen', xSplit: notes ? 3 : 5, ySplit: 4, zoomScale: 90 }], properties: { tabColor: { argb: notes ? 'FF8DA4B5' : C.navy } } });
-      ws.getCell('A1').value = notes ? 'AZF 2026 · notes on territory results (optional)' : 'AZF 2026 · territory results';
+      ws.getCell('A1').value = notes ? 'AZF ' + A.year() + ' · notes on territory results (optional)' : 'AZF ' + A.year() + ' · territory results';
       ws.getCell('A1').font = { bold: true, size: 14, color: { argb: C.navy } };
       ws.getCell('A2').value = notes ? 'Use this sheet for short explanations (source, date, caveats). Same layout as the Results sheet.' : 'Type in the yellow boxes only. Percent = 0–100. Yes = 1. Leave empty if not reported. Zone totals for numbers are added up for you.';
       ws.getCell('A2').font = { italic: true, color: { argb: 'FF5B6B78' } };
-      var head = ['Code', 'Strategic outcome', 'Indicator', 'Type', notes ? '' : 'Zone total 2026'].concat(T.map(function (t) { return t.territory + ' (' + t.tty + ')'; }));
+      var head = ['Code', 'Strategic outcome', 'Indicator', 'Type', notes ? '' : 'Zone total ' + A.year()].concat(T.map(function (t) { return t.territory + ' (' + t.tty + ')'; }));
       var hr = ws.getRow(4); hr.values = head; styleHead(hr);
       ws.getColumn(1).width = 10; ws.getColumn(2).width = 20; ws.getColumn(3).width = 52; ws.getColumn(4).width = 14; ws.getColumn(5).width = notes ? 2 : 15;
       for (var c = first; c <= last; c++) ws.getColumn(c).width = notes ? 26 : 14;
@@ -144,7 +144,7 @@
         row.getCell(1).font = { bold: true };
         if (!notes) {
           var z = row.getCell(5);
-          if (d.unit === 'pct') { edCell(z, 'pct'); z.value = prefill && d.z2026 != null ? num(d.z2026) : null; }
+          if (d.unit === 'pct') { edCell(z, 'pct'); z.value = prefill ? A.zoneVal(d.key, A.year()) : null; }
           else {
             var sum = 0; T.forEach(function (t) { var x = resultOf(d.key, t.tty); if (x && x.value != null) sum += Number(x.value); });
             z.value = { formula: 'SUM(' + colName(first) + r + ':' + colName(last) + r + ')', result: prefill ? sum : 0 };
@@ -165,13 +165,13 @@
   function buildOne(wb, tty, prefill) {
     var t = ttyBy(tty), inds = editable();
     var ws = wb.addWorksheet('Results', { views: [{ state: 'frozen', ySplit: 4, zoomScale: 95 }], properties: { tabColor: { argb: C.navy } } });
-    ws.getCell('A1').value = 'AZF 2026 · results for ' + t.territory;
+    ws.getCell('A1').value = 'AZF ' + A.year() + ' · results for ' + t.territory;
     ws.getCell('A1').font = { bold: true, size: 14, color: { argb: C.navy } };
     ws.getCell('A2').value = 'Territory: ' + t.territory + ' (' + t.tty + ')';
     ws.getCell('A2').font = { bold: true };
     ws.getCell('C2').value = 'Type in the yellow boxes only. Percent = 0–100. Yes = 1. Leave empty if not reported.';
     ws.getCell('C2').font = { italic: true, color: { argb: 'FF5B6B78' } };
-    var hr = ws.getRow(4); hr.values = ['Code', 'Strategic outcome', 'Indicator', 'Type', '2026 value', 'Note (optional)']; styleHead(hr);
+    var hr = ws.getRow(4); hr.values = ['Code', 'Strategic outcome', 'Indicator', 'Type', A.year() + ' value', 'Note (optional)']; styleHead(hr);
     [10, 20, 60, 14, 16, 46].forEach(function (w, i) { ws.getColumn(i + 1).width = w; });
     var r = 5, lastSo = null;
     inds.forEach(function (d) {
@@ -203,7 +203,7 @@
       addMeta(wb, tty ? 'tty' : 'all', tty);
       wb.views = [{ activeTab: 1 }];
       var buf = await wb.xlsx.writeBuffer();
-      var name = 'AZF-2026-results-template-' + (tty || 'all-territories') + '-' + today() + '.xlsx';
+      var name = 'AZF-' + A.year() + '-results-template-' + (tty || 'all-territories') + '-' + today() + '.xlsx';
       saveBlob(name, new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
       msg('tpl-msg', 'Downloaded ' + name + '.', 'ok');
     } catch (e) { msg('tpl-msg', A.errText(e), 'err'); }
@@ -280,16 +280,16 @@
     var heads = []; res.getRow(hr).eachCell({ includeEmpty: true }, function (c, i) { heads[i] = cellText(c.value).trim(); });
 
     var cells = [], issues = [], unknownCodes = [], seen = {}, zone = {};
-    var kind = meta.kind || (heads.some(function (h) { return /^2026 value$/i.test(h || ''); }) ? 'tty' : 'all');
+    var kind = meta.kind || (heads.some(function (h) { return /^\d{4} value$/i.test(h || ''); }) ? 'tty' : 'all');
     var colMap = {}, unknownCols = [];
 
     if (kind === 'tty') {
       var tty = (meta.tty || '').toUpperCase();
       if (!ttyBy(tty)) { var m2 = /\(([A-Za-z]{2,6})\)/.exec(cellText(res.getCell('A2').value)); tty = m2 ? m2[1].toUpperCase() : ''; }
       if (!ttyBy(tty)) throw new Error('Could not tell which territory this file is for. Row 2 should read "Territory: Name (CODE)".');
-      var vc = heads.findIndex(function (h) { return /^2026 value$/i.test(h || ''); });
+      var vc = heads.findIndex(function (h) { return /^\d{4} value$/i.test(h || ''); });
       var nc = heads.findIndex(function (h) { return /^note/i.test(h || ''); });
-      if (vc < 1) throw new Error('Could not find the "2026 value" column.');
+      if (vc < 1) throw new Error('Could not find the "' + A.year() + ' value" column.');
       res.eachRow(function (row, r) {
         if (r <= hr) return;
         var code = cellText(row.getCell(1).value).trim();
@@ -343,7 +343,7 @@
         });
       });
     }
-    return { file: file.name, kind: kind, meta: meta, cells: cells, zone: zone, issues: issues, unknownCodes: unknownCodes, unknownCols: unknownCols };
+    return { file: file.name, title: cellText(res.getCell('A1').value), kind: kind, meta: meta, cells: cells, zone: zone, issues: issues, unknownCodes: unknownCodes, unknownCols: unknownCols };
   }
 
   // ---------- compare with live data ----------
@@ -389,7 +389,7 @@
     var changedKeys = {};
     items.forEach(function (i) { if (i.status !== 'same' && i.status !== 'error') changedKeys[i.key] = 1; });
     Object.keys(read.zone).forEach(function (k) {
-      var z = read.zone[k], d = indBy(k), cur = d.z2026 == null ? null : Number(d.z2026);
+      var z = read.zone[k], d = indBy(k), cur = A.zoneVal(k, A.year());
       if (z.val.err) { zones.push({ key: k, cur: cur, val: null, unit: 'pct', how: 'file', level: 'err', flag: z.val.err + ' (cell ' + z.ref + ')' }); return; }
       var v = z.val.v;
       if (v === null) { if (changedKeys[k]) zones.push({ key: k, cur: cur, val: cur, unit: 'pct', how: 'note', level: 'warn', flag: 'Territory figures changed. Check the zone % (it is not a simple average).' }); return; }
@@ -397,7 +397,7 @@
       zones.push({ key: k, cur: cur, val: v, unit: 'pct', how: 'file', level: v < 0 || v > 100 ? 'err' : '', flag: v < 0 || v > 100 ? 'Percent must be 0–100' : '' });
     });
     if (read.kind === 'tty') Object.keys(changedKeys).forEach(function (k) {
-      if (indBy(k).unit === 'pct') zones.push({ key: k, cur: num(indBy(k).z2026), val: num(indBy(k).z2026), unit: 'pct', how: 'note', level: 'warn', flag: 'Territory figure changed. Check the zone % on the Indicators tab.' });
+      if (indBy(k).unit === 'pct') zones.push({ key: k, cur: A.zoneVal(k, A.year()), val: A.zoneVal(k, A.year()), unit: 'pct', how: 'note', level: 'warn', flag: 'Territory figure changed. Check the zone % on the Indicators tab.' });
     });
     return { items: items, zones: zones };
   }
@@ -414,7 +414,7 @@
         if (v != null) sum += v;
       });
       sum = round6(sum);
-      return { key: k, cur: d.z2026 == null ? null : Number(d.z2026), val: sum, unit: d.unit, how: 'sum' };
+      return { key: k, cur: A.zoneVal(k, A.year()), val: sum, unit: d.unit, how: 'sum' };
     }).filter(function (z) { return z.cur === null || Math.abs(z.cur - z.val) > 1e-9; });
   }
 
@@ -505,9 +505,13 @@
     try {
       await A.reload(); // compare against the very latest data
       var read = await readFile(file);
+      var fy = +read.meta.year || +(/AZF (\d{4})/.exec(read.title || '') || [])[1] || null;
+      if (fy && fy !== A.year()) {
+        throw new Error('This file is for ' + fy + ', but you are working on ' + A.year() + '. Choose ' + fy + ' in "Working on year" at the top, then upload it again.');
+      }
       var p = plan(read, $('imp-blank').checked);
       p.items.forEach(function (i) { i.pick = i.status !== 'same' && i.level !== 'err' && !i.stale; }); // stale ones: tick to keep
-      PLAN = { read: read, items: p.items, zones: p.zones };
+      PLAN = { read: read, items: p.items, zones: p.zones, year: A.year() };
       $('imp-review').hidden = false;
       drawReview();
       var ch = p.items.filter(function (i) { return i.pick; }).length;
@@ -542,35 +546,37 @@
     var warn = picked.filter(function (i) { return i.level === 'warn'; }).length;
     if (!picked.length && !zones.length) return;
     if (!confirm('Save ' + picked.length + ' result change' + (picked.length === 1 ? '' : 's') + (zones.length ? ' and ' + zones.length + ' zone total' + (zones.length === 1 ? '' : 's') : '') + ' to the live dashboard?' + (warn ? '\n\n' + warn + ' of them are marked to double-check.' : ''))) return;
+    var yr = PLAN.year;
+    if (yr !== A.year()) return msg('imp-save-msg', 'The working year changed. Upload the file again.', 'err');
     var btn = this; btn.disabled = true; $('imp-cancel').disabled = true;
     msg('imp-save-msg', 'Saving…');
     var ups = [], dels = [];
     picked.forEach(function (i) {
       var note = i.note === undefined ? (i.curNote || null) : (i.note || null);
       if (i.val === null && !note) { if (i.cur !== null || i.curNote) dels.push(i); }
-      else ups.push({ key: i.key, tty: i.tty, value: i.val, note: note });
+      else ups.push({ key: i.key, tty: i.tty, year: yr, value: i.val, note: note });
     });
     var done = 0;
     try {
       for (var s = 0; s < ups.length; s += 200) {
-        var r = await A.sb.from('results').upsert(ups.slice(s, s + 200), { onConflict: 'key,tty' });
+        var r = await A.sb.from('results').upsert(ups.slice(s, s + 200), { onConflict: 'key,tty,year' });
         if (r.error) throw r.error;
         done += Math.min(200, ups.length - s);
         msg('imp-save-msg', 'Saving… ' + done + ' of ' + (ups.length + dels.length));
       }
       for (var j = 0; j < dels.length; j++) {
-        var d = await A.sb.from('results').delete().eq('key', dels[j].key).eq('tty', dels[j].tty);
+        var d = await A.sb.from('results').delete().eq('key', dels[j].key).eq('tty', dels[j].tty).eq('year', yr);
         if (d.error) throw d.error;
         done++;
       }
       for (var z = 0; z < zones.length; z++) {
-        var u = await A.sb.from('indicators').update({ z2026: zones[z].val }).eq('key', zones[z].key);
+        var u = await A.sb.from('zone_totals').upsert({ key: zones[z].key, year: yr, value: zones[z].val }, { onConflict: 'key,year' });
         if (u.error) throw u.error;
       }
       var file = PLAN.read.file;
       PLAN = null; $('imp-review').hidden = true;
       await A.reload();
-      msg('imp-msg', 'Saved ' + done + ' result change' + (done === 1 ? '' : 's') + (zones.length ? ' and ' + zones.length + ' zone total' + (zones.length === 1 ? '' : 's') : '') + ' from ' + file + '. Each one is in the Activity log under your name. The public dashboard shows them on its next load.', 'ok');
+      msg('imp-msg', 'Saved ' + done + ' ' + yr + ' result change' + (done === 1 ? '' : 's') + (zones.length ? ' and ' + zones.length + ' zone total' + (zones.length === 1 ? '' : 's') : '') + ' from ' + file + '. Each one is in the Activity log under your name. The public dashboard shows them on its next load.', 'ok');
       msg('imp-save-msg', '');
       $('imp-msg').scrollIntoView({ behavior: 'smooth', block: 'center' });
     } catch (e) {

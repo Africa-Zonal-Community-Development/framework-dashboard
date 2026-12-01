@@ -288,3 +288,13 @@ h1 { margin: 0 0 6px; color: var(--navy); font-weight: 800; text-transform: uppe
 .foot-in p { margin: 0; }
 @media (max-width: 680px) { .foot .foot-in { flex-direction: row; } }
 .foot .foot-in { justify-content: center; text-align: center; }
+
+/* Year selector and multi-year zone figures */
+.year-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 12px 0 4px; }
+.year-pick[hidden] { display: none; }
+.year-pick label { font-weight: 700; color: var(--navy-dark); }
+.year-pick select { min-height: 44px; padding: 6px 12px; border-radius: 99px; border: 2px solid var(--navy); background: #fff; color: var(--navy); font: inherit; font-weight: 800; font-size: 1rem; }
+.zone div.cur { background: var(--navy); }
+.zone div.cur dt { color: #DCEAF5; }
+.zone div.cur dd { color: #fff; }
+.kpi-empty .val { color: var(--muted); font-size: 1.4rem; }

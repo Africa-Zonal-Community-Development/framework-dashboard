@@ -12,7 +12,14 @@
 
   var SO = { P: 'Goal & Purpose', '1': '1 · Education', '2': '2 · Health & WASH', '3': '3 · Economic inclusion', '4': '4 · Safe environments' };
   var SO_COL = { P: '#02538A', '1': '#B98900', '2': '#D45A12', '3': '#A63D6E', '4': '#2A8A52' };
-  var DB = { territories: [], indicators: [], results: [], admins: [] };
+  // DB.results holds the working year only; DB.allResults every year. DB.zone: zone totals (all years).
+  var DB = { territories: [], indicators: [], results: [], allResults: [], admins: [], years: [], zone: [] };
+  var WY = null; // working year
+  try { WY = +sessionStorage.getItem('azf-work-year') || null; } catch (e) { /* ignore */ }
+  function zoneRow(k, y) { return DB.zone.find(function (z) { return z.key === k && z.year === y; }); }
+  function zoneVal(k, y) { var z = zoneRow(k, y); return z && z.value != null ? Number(z.value) : null; }
+  function prevYear(y) { var ys = DB.years.map(function (x) { return x.year; }).filter(function (x) { return x < y && DB.zone.some(function (z) { return z.year === x && z.value != null; }); }); return ys.length ? ys[ys.length - 1] : null; }
+  function yearInfo(y) { return DB.years.find(function (x) { return x.year === y; }) || {}; }
   var me = null, curKey = null, pendingEmail = '';
 
   // ---------- small helpers ----------
@@ -122,14 +129,24 @@
     var r = await Promise.all([
       sb.from('territories').select('*').order('sort').order('tty'),
       sb.from('indicators').select('*').order('sort').order('key'),
-      sb.from('results').select('*').limit(20000),
-      sb.from('admins').select('*').order('email')
+      sb.from('results').select('*').limit(50000),
+      sb.from('admins').select('*').order('email'),
+      sb.from('years').select('*').order('year'),
+      sb.from('zone_totals').select('*').limit(20000)
     ]);
     var bad = r.find(function (x) { return x.error; });
     if (bad) { alert('Could not load data: ' + errText(bad.error)); return; }
-    DB.territories = r[0].data; DB.indicators = r[1].data; DB.results = r[2].data; DB.admins = r[3].data;
+    DB.territories = r[0].data; DB.indicators = r[1].data; DB.allResults = r[2].data; DB.admins = r[3].data;
+    DB.years = r[4].data.map(function (y) { return Object.assign({}, y, { year: +y.year }); });
+    DB.zone = r[5].data.map(function (z) { return Object.assign({}, z, { year: +z.year }); });
+    DB.allResults.forEach(function (x) { x.year = +(x.year || 2026); });
+    if (!WY || !DB.years.some(function (y) { return y.year === WY; })) {
+      var withRes = DB.years.filter(function (y) { return DB.allResults.some(function (x) { return x.year === y.year; }); });
+      WY = (withRes.length ? withRes[withRes.length - 1] : DB.years[DB.years.length - 1] || { year: 2026 }).year;
+    }
+    useYear(WY, true);
     if (!curKey || !DB.indicators.some(function (d) { return d.key === curKey; })) curKey = DB.indicators.length ? DB.indicators[0].key : null;
-    drawIndList(); fillIndForm(); drawResSelect(); drawRes(); drawTty(); drawAdmins();
+    drawYearBar(); drawIndList(); fillIndForm(); drawResSelect(); drawRes(); drawTty(); drawYears(); drawAdmins();
     document.dispatchEvent(new CustomEvent('azf:data'));
   }
   var indByKey = function (k) { return DB.indicators.find(function (d) { return d.key === k; }); };
@@ -172,10 +189,24 @@
   $('ind-search').addEventListener('input', drawIndList);
   $('ind-so').addEventListener('change', drawIndList);
 
-  var F = { key: 'f-key', sort: 'f-sort', so: 'f-so', unit: 'f-unit', er: 'f-er', er_name: 'f-er-name', indicator: 'f-ind', full_text: 'f-full', z2025: 'f-z25', z2026: 'f-z26', z2026_note: 'f-note', sdg: 'f-sdg', global_manual: 'f-gm' };
+  var F = { key: 'f-key', sort: 'f-sort', so: 'f-so', unit: 'f-unit', er: 'f-er', er_name: 'f-er-name', indicator: 'f-ind', full_text: 'f-full', sdg: 'f-sdg', global_manual: 'f-gm' };
+  function drawZoneEdit(key) {
+    var tb = $('zone-body'); tb.textContent = '';
+    DB.years.forEach(function (y) {
+      var z = key ? zoneRow(key, y.year) : null;
+      var v = z && z.value != null ? String(Number(z.value)) : '', n = z && z.note ? z.note : '';
+      var lbl = y.year + (y.published ? '' : ' (not published)');
+      tb.appendChild(el('tr', { 'data-year': y.year, 'data-ov': v, 'data-on': n }, [
+        el('th', { scope: 'row', class: 'tname', text: lbl }),
+        el('td', { 'data-label': 'Zone total' }, [el('input', { class: 'inp num-inp', type: 'text', inputmode: 'decimal', autocomplete: 'off', 'aria-label': 'Zone total ' + y.year, value: v })]),
+        el('td', { 'data-label': 'Note' }, [el('textarea', { class: 'inp', rows: '2', 'aria-label': 'Note ' + y.year, text: n })])
+      ]));
+    });
+  }
   function fillIndForm(blank) {
     var d = blank ? { key: '', sort: (DB.indicators.reduce(function (m, x) { return Math.max(m, x.sort || 0); }, 0) + 1), so: $('ind-so').value || 'P', unit: 'count' } : indByKey(curKey) || {};
     Object.keys(F).forEach(function (k) { $(F[k]).value = d[k] == null ? '' : d[k]; $(F[k]).removeAttribute('aria-invalid'); });
+    drawZoneEdit(blank ? null : d.key);
     $('ind-form').dataset.mode = blank ? 'new' : 'edit';
     $('ind-form-h').textContent = blank ? 'New indicator' : 'Edit indicator ' + (d.key || '');
     $('ind-del').hidden = !!blank;
@@ -191,12 +222,20 @@
     row.key = row.key.trim(); row.indicator = row.indicator.trim();
     row.sort = parseInt(row.sort, 10) || 0;
     ['er', 'er_name'].forEach(function (k) { row[k] = row[k].trim(); });
-    ['full_text', 'z2026_note', 'sdg', 'global_manual'].forEach(function (k) { row[k] = txtOrNull(row[k]); });
-    row.z2025 = numOrNull(row.z2025); row.z2026 = numOrNull(row.z2026);
-    var bad = null;
-    if (!row.key) bad = 'f-key'; else if (!row.indicator) bad = 'f-ind'; else if (Number.isNaN(row.z2025)) bad = 'f-z25'; else if (Number.isNaN(row.z2026)) bad = 'f-z26';
-    if (bad) { $(bad).setAttribute('aria-invalid', 'true'); $(bad).focus(); msg('ind-msg', bad === 'f-key' ? 'A reference is required.' : bad === 'f-ind' ? 'A short label is required.' : 'Totals must be numbers.', 'err'); return; }
-    if (row.unit === 'pct' && ((row.z2025 !== null && row.z2025 > 100) || (row.z2026 !== null && row.z2026 > 100)) && !confirm('A percentage above 100 was entered. Save anyway?')) return;
+    ['full_text', 'sdg', 'global_manual'].forEach(function (k) { row[k] = txtOrNull(row[k]); });
+    var bad = null, zones = [], zdel = [], over = false;
+    if (!row.key) bad = $('f-key'); else if (!row.indicator) bad = $('f-ind');
+    $('zone-body').querySelectorAll('tr').forEach(function (tr) {
+      var ins = tr.querySelectorAll('input, textarea'), v = numOrNull(ins[0].value), n = txtOrNull(ins[1].value);
+      ins[0].setAttribute('aria-invalid', Number.isNaN(v) ? 'true' : 'false');
+      if (Number.isNaN(v)) { bad = bad || ins[0]; return; }
+      if (row.unit === 'pct' && v !== null && (v < 0 || v > 100)) over = true;
+      var same = (v === null ? '' : String(v)) === tr.dataset.ov && (n || '') === tr.dataset.on;
+      if (same) return;
+      if (v === null && n === null) zdel.push(+tr.dataset.year); else zones.push({ year: +tr.dataset.year, value: v, note: n });
+    });
+    if (bad) { bad.setAttribute('aria-invalid', 'true'); bad.focus(); msg('ind-msg', bad.id === 'f-key' ? 'A reference is required.' : bad.id === 'f-ind' ? 'A short label is required.' : 'Zone totals must be numbers.', 'err'); return; }
+    if (over && !confirm('A percentage outside 0–100 was entered. Save anyway?')) return;
     busy(this, true); msg('ind-msg', 'Saving…');
     try {
       var r = this.dataset.mode === 'new'
@@ -204,6 +243,14 @@
         : await sb.from('indicators').update(row).eq('key', curKey).select().single();
       if (r.error) throw r.error;
       curKey = r.data.key;
+      if (zones.length) {
+        var zr = await sb.from('zone_totals').upsert(zones.map(function (z) { return { key: curKey, year: z.year, value: z.value, note: z.note }; }), { onConflict: 'key,year' });
+        if (zr.error) throw zr.error;
+      }
+      for (var zi = 0; zi < zdel.length; zi++) {
+        var zd = await sb.from('zone_totals').delete().eq('key', curKey).eq('year', zdel[zi]);
+        if (zd.error) throw zd.error;
+      }
       await loadAll();
       msg('ind-msg', 'Saved. The public dashboard shows the change on its next load.', 'ok');
     } catch (e) { msg('ind-msg', errText(e), 'err'); }
@@ -281,17 +328,17 @@
     if (RES.mode === 'ind') {
       var key = $('res-ind').value, d = indByKey(key);
       if (!d) return;
-      $('res-col1').textContent = 'Territory'; $('res-caption').textContent = 'Territory results for ' + key;
-      var n = DB.results.filter(function (r) { return r.key === key && r.value != null; }).length;
-      ctx.append(el('strong', { text: key + ' · ' + d.indicator }), el('br'),
-        el('span', { text: 'Zone 2025: ' + fmtVal(d.z2025, d.unit) + '   ·   Zone 2026: ' + fmtVal(d.z2026, d.unit) + '   ·   ' + n + ' territor' + (n === 1 ? 'y' : 'ies') + ' reported   ·   ' + UNIT_HINT[d.unit] }));
+      $('res-col1').textContent = 'Territory'; $('res-caption').textContent = 'Territory results for ' + key + ', ' + WY;
+      var n = DB.results.filter(function (r) { return r.key === key && r.value != null; }).length, py = prevYear(WY);
+      ctx.append(el('strong', { text: key + ' · ' + d.indicator + ' · ' + WY }), el('br'),
+        el('span', { text: (py ? 'Zone ' + py + ': ' + fmtVal(zoneVal(key, py), d.unit) + '   ·   ' : '') + 'Zone ' + WY + ': ' + fmtVal(zoneVal(key, WY), d.unit) + '   ·   ' + n + ' territor' + (n === 1 ? 'y' : 'ies') + ' reported   ·   ' + UNIT_HINT[d.unit] }));
       DB.territories.forEach(function (t) { tb.appendChild(makeRow(key, t.tty, t.territory, d.unit)); });
     } else {
       var tty = $('res-tty').value, so = $('res-so').value;
       if (!tty) return;
-      $('res-col1').textContent = 'Indicator'; $('res-caption').textContent = 'Results for ' + ttyName(tty);
+      $('res-col1').textContent = 'Indicator'; $('res-caption').textContent = 'Results for ' + ttyName(tty) + ', ' + WY;
       var nr = DB.results.filter(function (r) { return r.tty === tty && r.value != null; }).length;
-      ctx.append(el('strong', { text: ttyName(tty) }), el('br'), el('span', { text: nr + ' indicators reported. Percent indicators are marked %.' }));
+      ctx.append(el('strong', { text: ttyName(tty) + ' · ' + WY }), el('br'), el('span', { text: nr + ' indicators reported. Percent indicators are marked %.' }));
       var lastSo = null;
       DB.indicators.filter(function (d) { return d.unit !== 'text' && (!so || d.so === so); }).forEach(function (d) {
         if (d.so !== lastSo) { lastSo = d.so; tb.appendChild(el('tr', { class: 'grp-row' }, [el('td', { colspan: '4', text: SO[d.so] })])); }
@@ -338,7 +385,7 @@
       if (Number.isNaN(val)) { bad = bad || v; return; }
       var note = txtOrNull(n.value);
       if (val === null && note === null) { if (tr.dataset.exists) dels.push({ key: tr.dataset.key, tty: tr.dataset.tty }); }
-      else ups.push({ key: tr.dataset.key, tty: tr.dataset.tty, value: val, note: note });
+      else ups.push({ key: tr.dataset.key, tty: tr.dataset.tty, year: WY, value: val, note: note });
     });
     if (bad) { bad.focus(); return msg('res-msg', 'Some values aren’t numbers (highlighted in red). Fix them or leave them empty.', 'err'); }
     var pctBad = ups.filter(function (u) { var d = indByKey(u.key); return d && d.unit === 'pct' && u.value != null && (u.value < 0 || u.value > 100); });
@@ -346,9 +393,9 @@
     if (!ups.length && !dels.length) return msg('res-msg', 'No changes to save.');
     busy(this, true); msg('res-msg', 'Saving…');
     try {
-      if (ups.length) { var a = await sb.from('results').upsert(ups, { onConflict: 'key,tty' }); if (a.error) throw a.error; }
+      if (ups.length) { var a = await sb.from('results').upsert(ups, { onConflict: 'key,tty,year' }); if (a.error) throw a.error; }
       for (var i = 0; i < dels.length; i++) {
-        var b = await sb.from('results').delete().eq('key', dels[i].key).eq('tty', dels[i].tty); if (b.error) throw b.error;
+        var b = await sb.from('results').delete().eq('key', dels[i].key).eq('tty', dels[i].tty).eq('year', WY); if (b.error) throw b.error;
       }
       var total = ups.length + dels.length;
       RES.dirty = 0;
@@ -364,10 +411,10 @@
     if (d.unit === 'pct') return msg('res-msg', 'Percent indicators can’t be summed; enter the zone figure on the Indicators tab.', 'err');
     if (RES.dirty) return msg('res-msg', 'Save your changes first, then set the total.', 'err');
     var sum = DB.results.filter(function (r) { return r.key === key && r.value != null; }).reduce(function (s, r) { return s + Number(r.value); }, 0);
-    if (!confirm('Set the 2026 zone total for ' + key + ' to ' + sum.toLocaleString('en-GB') + ' (sum of saved territory values)? It is ' + fmtVal(d.z2026, d.unit) + ' now.')) return;
-    var r = await sb.from('indicators').update({ z2026: sum }).eq('key', key);
+    if (!confirm('Set the ' + WY + ' zone total for ' + key + ' to ' + sum.toLocaleString('en-GB') + ' (sum of saved territory values)? It is ' + fmtVal(zoneVal(key, WY), d.unit) + ' now.')) return;
+    var r = await sb.from('zone_totals').upsert({ key: key, year: WY, value: sum }, { onConflict: 'key,year' });
     if (r.error) return msg('res-msg', errText(r.error), 'err');
-    await loadAll(); msg('res-msg', 'Zone 2026 total set to ' + sum.toLocaleString('en-GB') + '.', 'ok');
+    await loadAll(); msg('res-msg', 'Zone ' + WY + ' total set to ' + sum.toLocaleString('en-GB') + '.', 'ok');
   });
 
   // History of result changes for what is on screen
@@ -381,20 +428,88 @@
       if ((o.note || '') !== (n.note || '')) parts.push('note: ' + (o.note || '∅') + ' → ' + (n.note || '∅'));
       if (!parts.length) parts.push('saved (no change)');
     }
-    return { item: ttyName(t) + ' · ' + k + (d.indicator ? ' ' + d.indicator : ''), change: parts.join('; ') };
+    var yr = n.year || o.year || 2026;
+    return { item: yr + ' · ' + ttyName(t) + ' · ' + k + (d.indicator ? ' ' + d.indicator : ''), change: parts.join('; ') };
   }
   async function loadResHistory() {
     var ul = $('res-hist'); ul.textContent = '';
-    var q = sb.from('audit_log').select('*').eq('table_name', 'results').order('at', { ascending: false }).limit(40);
-    q = RES.mode === 'ind' ? q.like('row_key', $('res-ind').value + '|%') : q.like('row_key', '%|' + $('res-tty').value);
+    var q = sb.from('audit_log').select('*').eq('table_name', 'results').order('at', { ascending: false }).limit(300);
+    // row_key is key|tty|year (older entries, from before years were added, are key|tty and belong to 2026)
+    q = RES.mode === 'ind' ? q.like('row_key', $('res-ind').value + '|%') : q.like('row_key', '%|' + $('res-tty').value + '%');
     var r = await q;
     if (r.error) { ul.appendChild(el('li', { text: errText(r.error) })); return; }
+    r.data = r.data.filter(function (x) {
+      var p = (x.row_key || '').split('|'), y = p[2] ? +p[2] : 2026;
+      return y === WY && (RES.mode === 'ind' ? p[0] === $('res-ind').value : p[1] === $('res-tty').value);
+    }).slice(0, 40);
     if (!r.data.length) { ul.appendChild(el('li', { class: 'hint-sm', text: 'No changes yet. Figures loaded from the Excel are the starting point.' })); return; }
     r.data.forEach(function (x) {
       var dsc = describeResult(x);
       ul.appendChild(el('li', {}, [el('span', { class: 'h-when', text: when(x.at) + ' · ' + (x.actor === 'postgres' ? 'setup' : (x.actor || '')) }), el('span', { class: 'h-item', text: dsc.item }), el('span', { class: 'h-chg', text: dsc.change })]));
     });
   }
+
+  // ---------- working year ----------
+  function useYear(y) {
+    WY = y;
+    try { sessionStorage.setItem('azf-work-year', String(y)); } catch (e) { /* ignore */ }
+    DB.results = DB.allResults.filter(function (x) { return x.year === WY; });
+  }
+  function drawYearBar() {
+    var s = $('work-year'); s.textContent = '';
+    DB.years.forEach(function (y) { s.appendChild(el('option', { value: String(y.year), text: y.year + (y.published ? '' : ' (not published)') })); });
+    s.value = String(WY);
+    var info = yearInfo(WY), st = $('work-year-status');
+    st.textContent = info.published ? 'Published: visible on the public dashboard.' : 'Not published: only admins can see ' + WY + ' figures. Publish it on the Years tab when ready.';
+    st.className = 'year-status ' + (info.published ? 'pub' : 'draft');
+    document.querySelectorAll('[data-wy]').forEach(function (e) { e.textContent = String(WY); });
+  }
+  $('work-year').addEventListener('change', function () {
+    if (!confirmLeave()) { this.value = String(WY); return; }
+    RES.dirty = 0;
+    useYear(+this.value); drawYearBar(); drawRes(); drawYears();
+    document.dispatchEvent(new CustomEvent('azf:data'));
+    say('Working on ' + WY + '.');
+  });
+
+  // ---------- years ----------
+  function drawYears() {
+    var tb = $('yrs-body'); tb.textContent = '';
+    DB.years.forEach(function (y) {
+      var nr = DB.allResults.filter(function (x) { return x.year === y.year && x.value != null; }).length;
+      var nz = DB.zone.filter(function (z) { return z.year === y.year && z.value != null; }).length;
+      tb.appendChild(el('tr', { 'data-year': y.year }, [
+        el('th', { scope: 'row', class: 'tname', text: String(y.year) }),
+        el('td', { 'data-label': 'Published' }, [el('label', { class: 'chk' }, [el('input', { type: 'checkbox', checked: y.published ? true : null, 'aria-label': 'Publish ' + y.year + ' on the public dashboard' }), el('span', { text: y.published ? 'Yes' : 'No' })])]),
+        el('td', { 'data-label': 'Note' }, [el('input', { class: 'inp', type: 'text', value: y.note || '', 'aria-label': 'Note for ' + y.year })]),
+        el('td', { 'data-label': 'Figures entered', class: 'upd', text: nr + ' territory figures · ' + nz + ' zone totals' })
+      ]));
+    });
+    tb.querySelectorAll('input[type=checkbox]').forEach(function (c) { c.addEventListener('change', function () { c.nextElementSibling.textContent = c.checked ? 'Yes' : 'No'; }); });
+  }
+  $('yrs-form').addEventListener('submit', async function (ev) {
+    ev.preventDefault();
+    var rows = [];
+    $('yrs-body').querySelectorAll('tr').forEach(function (tr) {
+      var y = yearInfo(+tr.dataset.year), pub = tr.querySelector('input[type=checkbox]').checked, note = txtOrNull(tr.querySelector('input[type=text]').value);
+      if (!!y.published !== pub || (y.note || null) !== note) rows.push({ year: y.year, published: pub, note: note });
+    });
+    if (!rows.length) return msg('yrs-msg', 'No changes to save.');
+    var goingLive = rows.filter(function (r) { return r.published && !yearInfo(r.year).published; }).map(function (r) { return r.year; });
+    var hiding = rows.filter(function (r) { return !r.published && yearInfo(r.year).published; }).map(function (r) { return r.year; });
+    if (goingLive.length && !confirm('Publish ' + goingLive.join(', ') + '? Its figures will be visible on the public dashboard straight away.')) return;
+    if (hiding.length && !confirm('Unpublish ' + hiding.join(', ') + '? Its figures will disappear from the public dashboard.')) return;
+    busy(this, true); msg('yrs-msg', 'Saving…');
+    try {
+      for (var i = 0; i < rows.length; i++) {
+        var r = await sb.from('years').update({ published: rows[i].published, note: rows[i].note }).eq('year', rows[i].year);
+        if (r.error) throw r.error;
+      }
+      await loadAll();
+      msg('yrs-msg', 'Saved.' + (goingLive.length ? ' ' + goingLive.join(', ') + ' is now on the public dashboard.' : ''), 'ok');
+    } catch (e) { msg('yrs-msg', errText(e), 'err'); }
+    finally { busy(this, false); }
+  });
 
   // ---------- territories ----------
   function ttyRow(t) {
@@ -471,7 +586,8 @@
   function describe(x) {
     if (x.table_name === 'results') { var d = describeResult(x); return { item: d.item, change: d.change }; }
     var o = x.old_row || {}, n = x.new_row || {};
-    var label = { indicators: 'Indicator ', territories: 'Territory ', admins: 'Admin ' }[x.table_name] + (x.row_key || '');
+    var label = ({ indicators: 'Indicator ', territories: 'Territory ', admins: 'Admin ', zone_totals: 'Zone total ', years: 'Year ' }[x.table_name] || x.table_name + ' ') + (x.row_key || '').replace('|', ', ');
+    if (x.table_name === 'zone_totals' && x.action !== 'UPDATE') { var zr = x.new_row || x.old_row || {}; return { item: label, change: (x.action === 'INSERT' ? 'added ' : 'removed ') + short(zr.value) + (zr.note ? ' (note: ' + short(zr.note) + ')' : '') }; }
     if (x.action === 'INSERT') return { item: label, change: 'added' };
     if (x.action === 'DELETE') return { item: label, change: 'deleted' };
     var ch = Object.keys(n).filter(function (k) { return k !== 'updated_at' && k !== 'updated_by' && JSON.stringify(o[k]) !== JSON.stringify(n[k]); })
@@ -521,12 +637,15 @@
   function snapshot() {
     var num = function (v) { return v == null ? null : Number(v); };
     return {
+      version: 2,
       source: 'AZF admin database export',
       built: new Date().toISOString().slice(0, 10),
       outcomes: { P: 'Goal & Purpose', '1': 'Quality education & employment skills', '2': 'Reduced disease burden', '3': 'Economic inclusion', '4': 'Safe environments for all' },
+      years: DB.years.map(function (y) { return { year: y.year, published: !!y.published, note: y.note || null }; }),
       territories: DB.territories.map(function (t) { return { tty: t.tty, territory: t.territory, countries: t.countries }; }),
-      indicators: DB.indicators.map(function (d) { return { key: d.key, so: d.so, er: d.er || '', er_name: d.er_name || '', indicator: d.indicator, full: d.full_text || d.indicator, unit: d.unit, z2025: num(d.z2025), z2026: num(d.z2026), z2026_note: d.z2026_note, sdg: d.sdg, global_manual: d.global_manual }; }),
-      results: DB.results.map(function (r) { return { key: r.key, tty: r.tty, value: num(r.value), note: r.note }; })
+      indicators: DB.indicators.map(function (d) { return { key: d.key, so: d.so, er: d.er || '', er_name: d.er_name || '', indicator: d.indicator, full: d.full_text || d.indicator, unit: d.unit, sdg: d.sdg, global_manual: d.global_manual }; }),
+      zone: DB.zone.map(function (z) { return { key: z.key, year: z.year, value: num(z.value), note: z.note || null }; }),
+      results: DB.allResults.map(function (r) { return { key: r.key, tty: r.tty, year: r.year, value: num(r.value), note: r.note }; })
     };
   }
   function download(name, text, type) {
@@ -539,13 +658,14 @@
   $('exp-csv').addEventListener('click', function () {
     var q = function (v) { v = v == null ? '' : String(v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
     var ttys = DB.territories.map(function (t) { return t.tty; });
-    var lines = [['Ref', 'Outcome', 'Indicator', 'Unit', 'Zone 2025', 'Zone 2026'].concat(ttys).map(q).join(',')];
+    var py = prevYear(WY);
+    var lines = [['Ref', 'Outcome', 'Indicator', 'Unit'].concat(py ? ['Zone ' + py] : [], ['Zone ' + WY]).concat(ttys).map(q).join(',')];
     DB.indicators.forEach(function (d) {
-      lines.push([d.key, d.so, d.indicator, d.unit, d.z2025, d.z2026].concat(ttys.map(function (t) {
+      lines.push([d.key, d.so, d.indicator, d.unit].concat(py ? [zoneVal(d.key, py)] : [], [zoneVal(d.key, WY)]).concat(ttys.map(function (t) {
         var r = DB.results.find(function (x) { return x.key === d.key && x.tty === t; }); return r ? (r.value != null ? r.value : r.note) : '';
       })).map(q).join(','));
     });
-    download('azf-results.csv', '﻿' + lines.join('\r\n'), 'text/csv');
+    download('azf-results-' + WY + '.csv', '﻿' + lines.join('\r\n'), 'text/csv');
   });
 
   // Paste a block copied from Excel: fills this box and the ones below it (and the note column if two columns are copied)
@@ -581,6 +701,7 @@
   window.AZF_ADMIN = {
     sb: sb, DB: DB, SO: SO, el: el, msg: msg, say: say, errText: errText, when: when,
     reload: function () { return loadAll(); }, me: function () { return me; },
+    year: function () { return WY; }, yearInfo: yearInfo, zoneVal: zoneVal, prevYear: prevYear,
     resDirty: function () { return RES.dirty; }
   };
 

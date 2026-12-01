@@ -66,6 +66,19 @@ Numbers can be typed as `143468`, `143,468`, `143'468` or `85%`. **Enter** moves
 
 The public dashboard reads the live database, so saved edits appear on the next page load. If the database can't be reached, the page falls back to the bundled snapshot in `data/azf-data.js`.
 
+### Years (2025 to 2028)
+
+The site holds several years of results. 2025 is the baseline (zone totals only), and 2026, 2027 and 2028 can each hold territory results and zone totals.
+
+- **Working on year** (top of the admin console) chooses the year for the Territory results and Excel import tabs. The Excel template carries its year, and a file for another year is refused.
+- **Years tab:** a year stays **unpublished** while figures are being entered. Its figures are visible only to signed-in admins, which the database enforces. Tick **Published** to put it on the public dashboard.
+- **Indicators tab:** zone totals and notes are edited per year.
+- **Public dashboard:** opens on the newest published year and compares it with the previous year. A year selector appears once two or more years are published, and links can point to a year (`#year=2026`).
+- **2-page summary:** follows the selected year (`summary.html?year=2027`). Ready-made PDFs are listed in `assets/js/config.js` (`summaryPdfs`); years without one open the summary page to print or save as PDF.
+- **Stories of change:** these are the 2026 assessment, so that page keeps 2026 figures.
+
+Database tables: `years` (year, published), `zone_totals` (key, year, value, note), and `results` (key, tty, year, value, note). The old `indicators.z2025`, `z2026` and `z2026_note` columns are no longer used. They were copied into `zone_totals` and can be dropped later.
+
 ### Updating results from Excel
 
 The **Excel import** tab is for bulk updates, such as a territory's late report.

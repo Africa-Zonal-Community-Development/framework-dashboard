@@ -5,16 +5,16 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light">
   <meta name="theme-color" content="#02538A">
-  <meta name="description" content="Interactive dashboard of the 2026 results submitted by territory for The Salvation Army Africa Zonal Community Development Framework.">
-  <title>Africa Zonal Community Development Framework — 2026 Results</title>
+  <meta name="description" content="Interactive dashboard of the results submitted by territory for The Salvation Army Africa Zonal Community Development Framework.">
+  <title>Africa Zonal Community Development Framework — Results</title>
   <link rel="icon" href="assets/img/tsa-shield.png">
-  <link rel="stylesheet" href="assets/css/style.css?v=20261201a">
+  <link rel="stylesheet" href="assets/css/style.css?v=20261201b">
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to main content</a>
   <nav class="site-nav" aria-label="Site sections">
     <div class="wrap site-nav-in">
-      <span class="site-brand"><img src="assets/img/tsa-shield.png" alt="" width="18" height="21"> AZF 2026</span>
+      <span class="site-brand"><img src="assets/img/tsa-shield.png" alt="" width="18" height="21"> AZF <span data-y>2026</span></span>
       <a href="index.html" aria-current="page">Results dashboard</a>
       <a href="stories.html">Stories of change</a>
       <a href="admin.html" class="nav-admin">Admin</a>
@@ -26,12 +26,16 @@
       <div class="hero-text">
         <p class="brand"><img src="assets/img/tsa-shield.png" alt="" width="28" height="33"> <span>The Salvation Army Africa Zone</span></p>
         <p class="kicker">Africa Zonal Community Development</p>
-        <h1>Framework results 2026</h1>
+        <h1>Framework results <span data-y>2026</span></h1>
         <p class="kicker kicker-sub">Results submitted by territory</p>
+        <div class="year-pick" id="year-pick" hidden>
+          <label for="year-select">Show results for</label>
+          <select id="year-select"></select>
+        </div>
         <p class="lede" id="lede">Loading results…</p>
         <p class="hint">Tap a petal of the framework wheel, or use the filters, to explore each Strategic Outcome. Select any indicator to see its results by territory.</p>
         <div class="hero-actions">
-          <a class="act act-primary" href="assets/AZF-2026-summary.pdf" download><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M5 21h14"/></svg>Download 2-page summary <span class="act-sub">(PDF)</span></a>
+          <a class="act act-primary" id="dl-summary" href="assets/AZF-2026-summary.pdf" download><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M5 21h14"/></svg>Download 2-page summary <span class="act-sub" id="dl-summary-sub">(PDF)</span></a>
           <button type="button" class="act" data-share><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4"/><path d="M15.4 6.5l-6.8 4"/></svg>Share this dashboard</button>
         </div>
       </div>
@@ -52,7 +56,7 @@
 
   <main id="main" class="wrap" tabindex="-1">
     <section aria-labelledby="kpi-h">
-      <h2 id="kpi-h" class="sr-only">Headline figures, 2026</h2>
+      <h2 id="kpi-h" class="sr-only">Headline figures, <span data-y>2026</span></h2>
       <ul class="kpis" id="kpis"></ul>
     </section>
 
@@ -70,7 +74,7 @@
         <label class="field"><span>Territory</span>
           <select id="tty-select"><option value="">All territories</option></select>
         </label>
-        <label class="check"><input type="checkbox" id="only-data"> Only indicators with 2026 data</label>
+        <label class="check"><input type="checkbox" id="only-data"> Only indicators with <span data-y>2026</span> data</label>
       </div>
     </form>
 
@@ -79,15 +83,15 @@
     <div class="grid">
       <section class="card" aria-labelledby="ind-h" id="indicator-results">
         <h2 id="ind-h">Indicator results</h2>
-        <p class="cap">Zone totals as submitted, 2025 vs 2026. Change is % for counts and percentage points (pts) for % indicators. Select a territory in the filters to add its own figure.</p>
+        <p class="cap">Zone totals as submitted, <span data-yp>2025</span> vs <span data-y>2026</span>. Change is % for counts and percentage points (pts) for % indicators. Select a territory in the filters to add its own figure.</p>
         <div class="table-scroll" tabindex="0" role="region" aria-label="Indicator table (scrollable)">
           <table class="ind-table">
-            <caption class="sr-only">Framework indicators with zone totals for 2025 and 2026, change, and number of territories reporting</caption>
+            <caption class="sr-only">Framework indicators with zone totals for <span data-yp>2025</span> and <span data-y>2026</span>, change, and number of territories reporting</caption>
             <thead><tr>
               <th scope="col">Ref</th>
               <th scope="col">Indicator</th>
-              <th scope="col" class="n">2025</th>
-              <th scope="col" class="n">2026</th>
+              <th scope="col" class="n" data-yp>2025</th>
+              <th scope="col" class="n" data-y>2026</th>
               <th scope="col" class="n">Change</th>
               <th scope="col" class="n">Territories</th>
               <th scope="col" class="n" id="th-tty">Selected territory</th>
@@ -101,10 +105,7 @@
         <h2 id="bt-h">Results by territory</h2>
         <p class="sel-title" id="sel-title">—</p>
         <p class="sel-meta" id="sel-meta"></p>
-        <dl class="zone">
-          <div><dt>Zone 2025</dt><dd id="sel-z25">—</dd></div>
-          <div><dt>Zone 2026</dt><dd id="sel-z26">—</dd></div>
-        </dl>
+        <dl class="zone" id="sel-zone"></dl>
         <ol class="bars" id="bars" aria-label="Territory figures for the selected indicator, highest first"></ol>
         <ul class="notes" id="bar-notes"></ul>
       </section>
@@ -112,7 +113,7 @@
 
     <section class="card" aria-labelledby="map-h" id="reporting-map">
       <h2 id="map-h">Reporting map — indicators × territories</h2>
-      <p class="cap">Each cell is a territory's 2026 figure; darker means higher within that indicator (percentages on a 0–100 scale). Empty cells were not reported. Select a cell to choose that indicator and territory. Scroll sideways on small screens.</p>
+      <p class="cap">Each cell is a territory's <span data-y>2026</span> figure; darker means higher within that indicator (percentages on a 0–100 scale). Empty cells were not reported. Select a cell to choose that indicator and territory. Scroll sideways on small screens.</p>
       <div class="table-scroll heat-scroll" tabindex="0" role="region" aria-label="Reporting map table (scroll sideways)">
         <table class="heat" id="heat"></table>
       </div>
@@ -124,7 +125,7 @@
     <div class="grid grid-even">
       <section class="card" aria-labelledby="cov-h" id="coverage">
         <h2 id="cov-h">Reporting coverage</h2>
-        <p class="cap">Number of framework indicators each territory reported in 2026, for the outcome selected. Select a territory to see its profile.</p>
+        <p class="cap">Number of framework indicators each territory reported in <span data-y>2026</span>, for the outcome selected. Select a territory to see its profile.</p>
         <ol class="bars" id="cov-bars" aria-label="Indicators reported per territory, most first"></ol>
       </section>
       <section class="card" aria-labelledby="tp-h" id="territory-profile">
@@ -153,10 +154,10 @@
     </div>
   </footer>
 
-  <script src="assets/js/share.js?v=20261201a" defer></script>
-  <script src="assets/js/config.js?v=20261201a"></script>
-  <script src="data/azf-data.js?v=20261201a"></script>
-  <script src="assets/js/data-loader.js?v=20261201a"></script>
-  <script src="assets/js/app.js?v=20261201a"></script>
+  <script src="assets/js/share.js?v=20261201b" defer></script>
+  <script src="assets/js/config.js?v=20261201b"></script>
+  <script src="data/azf-data.js?v=20261201b"></script>
+  <script src="assets/js/data-loader.js?v=20261201b"></script>
+  <script src="assets/js/app.js?v=20261201b"></script>
 </body>
 </html>

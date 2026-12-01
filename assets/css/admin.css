@@ -192,3 +192,15 @@ textarea.inp { min-height: 80px; resize: vertical; line-height: 1.45; }
   .imp-table .r { text-align: left; }
   .imp-note { text-align: left; }
 }
+
+/* Working year */
+.year-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 10px 14px; margin: 0 0 12px; background: #fff; border: 2px solid var(--navy); border-radius: 12px; }
+.year-bar .lbl { margin: 0; }
+.year-bar .inp { width: auto; min-width: 190px; font-weight: 800; color: var(--navy); }
+.year-status { font-size: .86rem; font-weight: 700; }
+.year-status.pub { color: var(--up); }
+.year-status.draft { color: #8A5A00; }
+.zone-edit caption { text-align: left; caption-side: top; padding: 0; }
+.zone-edit th.tname { background: transparent; color: var(--ink); position: static; font-size: .88rem; white-space: nowrap; }
+.zone-edit td .num-inp { max-width: 160px; }
+.zone-edit textarea.inp { min-height: 44px; }

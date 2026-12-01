@@ -21,7 +21,7 @@
     '2.2.2b': 'household members with safe sanitation', '3.4': 'of households less food insecure', '3.5': 'of households meet essential needs'
   };
   function lab(d) { return SHORT[d.key] || d.indicator.replace(/^# of |^Number of /, '').replace(/^% of /, '% '); }
-  var KPIS = [['05', 'P', 'Individuals reached through all TSA projects & programmes'], ['05a', 'P', 'Unique individuals reached through projects (new in 2026)'],
+  var KPIS = [['05', 'P', 'Individuals reached through all TSA projects & programmes'], ['05a', 'P', 'Unique individuals reached through projects'],
     ['1.1.2', '1', 'Schools operated by TSA'], ['1.1.1.1', '1', 'Children enrolled in basic education in TSA schools'],
     ['2.1.6', '2', 'TSA clinics and medical institutions'], ['2.1.4', '2', 'People treated for NCDs or communicable diseases'],
     ['2.1.1', '2', 'People reached by health prevention measures'], ['3.2.2', '3', 'People in savings & lending groups / entrepreneurship'],
@@ -39,9 +39,9 @@
   var nf = new Intl.NumberFormat('en-GB');
   function fmt(v, unit) { if (v == null || isNaN(+v)) return '—'; return unit === 'pct' ? Math.round(+v) + '%' : nf.format(Math.round(+v)); }
   function chg(d) {
-    if (!d || d.z2025 == null || d.z2026 == null || d.unit === 'text') return null;
-    if (d.unit === 'pct') return { v: Math.round(d.z2026 - d.z2025), u: ' pts' };
-    if (d.z2025 > 0) return { v: Math.round((d.z2026 / d.z2025 - 1) * 100), u: '%' };
+    if (!d || d.zp == null || d.zc == null || d.unit === 'text') return null;
+    if (d.unit === 'pct') return { v: Math.round(d.zc - d.zp), u: ' pts' };
+    if (d.zp > 0) return { v: Math.round((d.zc / d.zp - 1) * 100), u: '%' };
     return null;
   }
   function chgEl(d, suffix) {
@@ -56,17 +56,18 @@
     var nT = new Set(vals.map(function (r) { return r.tty; })).size;
     var r05 = by['05'];
     var lede = $('s-lede'); lede.textContent = '';
-    lede.append('In 2026, ', el('strong', { text: nT + ' of ' + D.territories.length }), ' reporting units across the Africa Zone submitted results. TSA projects and programmes reached ',
-      el('strong', { text: fmt(r05 && r05.z2026) }), ' people (', fmt(r05 && r05.z2025), ' in 2025), across ',
+    var Y = D.year, P = D.prev;
+    lede.append('In ' + Y + ', ', el('strong', { text: nT + ' of ' + D.territories.length }), ' reporting units across the Africa Zone submitted results. TSA projects and programmes reached ',
+      el('strong', { text: fmt(r05 && r05.zc) }), ' people', P && r05 && r05.zp != null ? ' (' + fmt(r05.zp) + ' in ' + P + ')' : '', ', across ',
       el('strong', { text: String(D.indicators.filter(function (d) { return d.unit !== 'text'; }).length) }), ' framework indicators and four Strategic Outcomes.');
 
     var k = $('s-kpis'); k.textContent = '';
     KPIS.forEach(function (x) {
       var d = by[x[0]]; if (!d) return;
-      var c = chgEl(d, ' vs 2025 (' + fmt(d.z2025, d.unit) + ')');
+      var c = P ? chgEl(d, ' vs ' + P + ' (' + fmt(d.zp, d.unit) + ')') : null;
       k.appendChild(el('div', { class: 's-kpi', style: '--k:' + OC[x[1]].c }, [
-        el('span', { class: 'v', text: fmt(d.z2026, d.unit) }), el('span', { class: 'l', text: x[2] }),
-        el('span', { class: 'c' }, [c || 'Not collected in 2025'])
+        el('span', { class: 'v', text: fmt(d.zc, d.unit) }), el('span', { class: 'l', text: x[2] }),
+        el('span', { class: 'c' }, [c || (x[0] === '05a' && Y === 2026 ? 'New measure in 2026' : P ? 'Not collected in ' + P : '')])
       ]));
     });
 
@@ -74,15 +75,15 @@
     ['P', '1', '2', '3', '4'].forEach(function (so) {
       var cfg = OC[so];
       var inds = D.indicators.filter(function (d) { return d.so === so && d.unit !== 'text'; });
-      var withData = inds.filter(function (d) { return d.z2026 != null; }).length;
+      var withData = inds.filter(function (d) { return d.zc != null; }).length;
       o.appendChild(el('div', { class: 's-oc', style: '--c:' + cfg.c + ';--x:' + cfg.x }, [
         el('h3', { text: cfg.name }),
         el('ul', {}, cfg.keys.map(function (key) {
           var d = by[key]; if (!d) return null;
           var c = chgEl(d);
-          return el('li', {}, [el('b', { text: fmt(d.z2026, d.unit) }), lab(d), c ? ' (' : '', c, c ? ')' : '']);
+          return el('li', {}, [el('b', { text: fmt(d.zc, d.unit) }), lab(d), c ? ' (' : '', c, c ? ')' : '']);
         })),
-        el('p', { class: 'meta', text: withData + ' of ' + inds.length + ' indicators with 2026 data' })
+        el('p', { class: 'meta', text: withData + ' of ' + inds.length + ' indicators with ' + Y + ' data' })
       ]));
     });
 
@@ -107,12 +108,12 @@
     var by = {}; D.indicators.forEach(function (d) { by[d.key] = d; });
     var g = $('s-pw'); g.textContent = '';
     SC.PW.forEach(function (p) {
-      var key = p.ind.find(function (k) { return by[k] && by[k].z2026 != null; });
+      var key = p.ind.find(function (k) { return by[k] && by[k].zc != null; });
       var d = key && by[key];
       g.appendChild(el('div', { class: 's-pwc pw-' + p.id }, [
         el('div', { class: 's-pwh' }, [el('span', { class: 'ic', 'aria-hidden': 'true', html: '<svg viewBox="0 0 24 24">' + SC.ICON[p.icon] + '</svg>' }), el('b', { text: p.id + '. ' + p.name })]),
         el('ol', { class: 's-chain' }, p.chain.map(function (s) { return el('li', { text: s }); })),
-        d ? el('p', { class: 's-ev' }, [el('b', { text: fmt(d.z2026, d.unit) }), ' ', lab(d), ' (', key, ')'])
+        d ? el('p', { class: 's-ev' }, [el('b', { text: fmt(d.zc, d.unit) }), ' ', lab(d), ' (', key, ')'])
           : el('p', { class: 's-ev gap', text: 'No dedicated framework indicator yet' })
       ]));
     });
@@ -144,8 +145,15 @@
   fit();
   $('print-btn').addEventListener('click', function () { window.print(); });
 
-  window.AZF_loadData().then(function (D) {
-    page1(D); page2(D);
+  window.AZF_loadData().then(function (M) {
+    var D = window.AZF_view(M, window.AZF_askedYear());
+    var S = window.AZF_view(M, SC.YEAR || 2026); // page 2: the stories assessment year
+    document.querySelectorAll('[data-y]').forEach(function (e) { e.textContent = String(D.year); });
+    document.querySelectorAll('[data-ys]').forEach(function (e) { e.textContent = String(S.year); });
+    document.title = '2-page summary — AZF Framework Results ' + D.year;
+    var pdf = (window.AZF_CONFIG && window.AZF_CONFIG.summaryPdfs || {})[D.year], dl = $('dl-pdf');
+    if (dl) { if (pdf) dl.href = pdf; else dl.hidden = true; }
+    page1(D); page2(S);
     var stamp = (D.live ? 'Live figures' : 'Figures') + ' as of ' + new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
     $('s-stamp1').textContent = stamp; $('s-stamp2').textContent = stamp;
     document.body.setAttribute('data-ready', '1');

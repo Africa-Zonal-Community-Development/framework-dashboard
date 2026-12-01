@@ -90,5 +90,5 @@
   var NEW_THEMES = ['Disability inclusion', 'Livestock development', "Women's economic empowerment", 'Agricultural commercialisation', 'Formal financial access', 'Sports participation', 'Career aspirations', 'Community leadership'];
   var ROLES = [['🧑‍💼', 'Entrepreneurs'], ['🛠️', 'Skilled workers'], ['🌾', 'Farmers'], ['💰', 'Savers'], ['🗣️', 'Community leaders'], ['🤝', 'Peer educators'], ['📣', 'Advocates'], ['⭐', 'Role models']];
 
-  window.AZF_STORIES = { STORY: STORY, SO: SO, ICON: ICON, PW: PW, THEMES: THEMES, WORDS: WORDS, NEW_THEMES: NEW_THEMES, ROLES: ROLES };
+  window.AZF_STORIES = { YEAR: 2026, STORY: STORY, SO: SO, ICON: ICON, PW: PW, THEMES: THEMES, WORDS: WORDS, NEW_THEMES: NEW_THEMES, ROLES: ROLES };
 })();

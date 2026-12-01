@@ -6,7 +6,7 @@
   var $ = function (id) { return document.getElementById(id); };
   var SC = window.AZF_STORIES;
   var STORY = SC.STORY, SO = SC.SO, ICON = SC.ICON, PW = SC.PW, THEMES = SC.THEMES, WORDS = SC.WORDS, NEW_THEMES = SC.NEW_THEMES, ROLES = SC.ROLES;
-  var IND = {}, sel = 1, word = null;
+  var IND = {}, sel = 1, word = null, D = { year: 2026, prev: 2025 };
 
   // ---------- helpers ----------
   function el(tag, attrs, kids) {
@@ -24,12 +24,14 @@
   function say(t) { var a = $('announce'); a.textContent = ''; setTimeout(function () { a.textContent = t; }, 30); }
 
   // ---------- data ----------
-  function useData(D) {
+  function useData(M) {
+    // The stories are the 2026 assessment, so they are linked to that year's figures.
+    D = window.AZF_view(M, (window.AZF_STORIES && window.AZF_STORIES.YEAR) || 2026);
     D.indicators.forEach(function (d) { IND[d.key] = d; });
     var keys = {}; PW.forEach(function (p) { p.ind.forEach(function (k) { if (IND[k]) keys[k] = 1; }); });
     $('st-linked').textContent = String(Object.keys(keys).length);
     var i01 = IND['01'];
-    if (i01 && (i01.z2026 != null) && $('ind01')) $('ind01').textContent = 'reported: ' + fmt(i01.z2026, i01.unit);
+    if (i01 && (i01.zc != null) && $('ind01')) $('ind01').textContent = 'reported: ' + fmt(i01.zc, i01.unit);
     if ($('built')) $('built').textContent = D.live ? 'Indicator values load live from the results database.' : 'Indicator values from the bundled data snapshot.';
     drawDetail(false);
   }
@@ -72,7 +74,7 @@
         return el('li', {}, [
           el('span', { class: 'lab' }, [el('a', { href: 'index.html#ind=' + encodeURIComponent(k), class: 'ref', text: k }), ' ', d.indicator,
             el('span', { class: 'so-tag', style: 'background:' + so.l, text: so.name.split(' · ')[0] })]),
-          el('span', { class: 'v' }, [fmt(d.z2026, d.unit), el('small', { text: d.z2025 != null ? '2025: ' + fmt(d.z2025, d.unit) : '2026' })])
+          el('span', { class: 'v' }, [fmt(d.zc, d.unit), el('small', { text: d.zp != null ? D.prev + ': ' + fmt(d.zp, d.unit) : String(D.year) })])
         ]);
       })));
     } else {
