@@ -88,19 +88,21 @@ The site holds several years of results. 2025 is the baseline (zone totals only)
 
 Database tables: `years` (year, published), `zone_totals` (key, year, value, note), and `results` (key, tty, year, value, note). The old `indicators.z2025`, `z2026` and `z2026_note` columns are no longer used. They were copied into `zone_totals` and can be dropped later.
 
-### Territory data entry (6-digit PIN)
+### Territory data entry (email + shared 6-digit PIN)
 
-`entry.html` lets one representative per territory enter that territory's figures and nothing else.
+`entry.html` lets territory representatives enter their own territory's figures.
 
-- **Give access:** in the admin console, open **Data entry access**. Enter the representative's name and a 6-digit PIN, typed or from "Suggest", then press Give access. The PIN is shown once and stored only as a bcrypt hash. "Copy message" gives you ready-to-send instructions with the link and the PIN. Setting a new PIN signs the representative out; "Remove access" stops the PIN at once.
-- **Years:** representatives can enter figures only for years ticked **Open for data entry** on the Years tab. Unpublished years stay hidden from the public until an admin publishes them.
+- **Data entry PIN:** in the admin console, open **Data entry access**. Set one 6-digit PIN for everyone, typed or from "Suggest". It is shown once and stored only as a bcrypt hash. Changing it signs everyone out. "Turn data entry off" removes the PIN so nobody can sign in.
+- **Emails by territory:** add each representative's email with their territory; several emails can share a territory. An email reaches only its own territory. Moving an email to another territory or removing it ends its session. "Copy invitation" gives a message with the link, without the PIN, so the PIN can be shared separately.
+- **Years:** representatives can enter figures only for years ticked **Open for data entry** on the Years tab.
 - **Security:**
-  - 5 wrong PINs lock the territory for 15 minutes; admins can unlock it.
-  - 20 wrong PINs from one connection block that connection for an hour.
+  - 5 wrong PINs lock that email for 15 minutes; admins can unlock it.
+  - 20 wrong attempts from one connection block it for an hour.
+  - More than 60 wrong attempts in an hour across everyone pause sign-in.
   - Sessions last 4 hours from the last activity.
-  - All reads and writes go through database functions (`rep_login`, `rep_data`, `rep_save`), which only touch the representative's own territory and check every figure before saving anything.
-  - The `reps`, `rep_sessions` and `rep_attempts` tables have no direct API access.
-- **Logging:** every saved change appears in the Activity log as "Kenya East representative (Name)".
+  - All reads and writes go through database functions (`rep_login`, `rep_data`, `rep_save`), which check every figure and only touch the email's territory.
+  - The `entry_pin`, `rep_emails`, `rep_sessions` and `rep_attempts` tables have no direct API access.
+- **Logging:** every saved change appears in the Activity log as "Kenya East · Name (email)". PIN and email changes are logged as "Data entry".
 
 ### Updating results from Excel
 

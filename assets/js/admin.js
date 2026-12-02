@@ -133,14 +133,14 @@
       sb.from('admins').select('*').order('email'),
       sb.from('years').select('*').order('year'),
       sb.from('zone_totals').select('*').limit(20000),
-      sb.rpc('admin_list_reps')
+      sb.rpc('admin_entry_settings')
     ]);
     var bad = r.find(function (x) { return x.error; });
     if (bad) { alert('Could not load data: ' + errText(bad.error)); return; }
     DB.territories = r[0].data; DB.indicators = r[1].data; DB.allResults = r[2].data; DB.admins = r[3].data;
     DB.years = r[4].data.map(function (y) { return Object.assign({}, y, { year: +y.year }); });
     DB.zone = r[5].data.map(function (z) { return Object.assign({}, z, { year: +z.year }); });
-    DB.reps = r[6].data || [];
+    DB.entry = r[6].data || { emails: [] };
     DB.allResults.forEach(function (x) { x.year = +(x.year || 2026); });
     if (!WY || !DB.years.some(function (y) { return y.year === WY; })) {
       var withRes = DB.years.filter(function (y) { return DB.allResults.some(function (x) { return x.year === y.year; }); });
@@ -305,7 +305,7 @@
     var v = el('input', { class: 'inp num-inp', type: 'text', inputmode: 'decimal', autocomplete: 'off', 'aria-label': label + ' — ' + WY + ' value', value: orig, 'data-orig': orig });
     var n = el('input', { class: 'inp', type: 'text', autocomplete: 'off', 'aria-label': label + ' — note', value: r.note || '', 'data-orig': r.note || '' });
     var suffix = unit === 'pct' ? el('span', { class: 'unit', 'aria-hidden': 'true', text: '%' }) : null;
-    var upd = !r.key ? 'not reported' : (!r.updated_by || r.updated_by === 'postgres') ? 'imported from Excel' : when(r.updated_at) + ' · ' + r.updated_by.split('@')[0];
+    var upd = !r.key ? 'not reported' : (!r.updated_by || r.updated_by === 'postgres') ? 'imported from Excel' : when(r.updated_at) + ' · ' + (r.updated_by.indexOf(' (') > 0 ? r.updated_by.slice(0, r.updated_by.indexOf(' (')) : r.updated_by.split('@')[0]);
     var tr = el('tr', { 'data-key': key, 'data-tty': tty, 'data-exists': r.key ? '1' : '', 'data-unit': unit }, [
       el('th', { scope: 'row', class: 'tname', title: extraTitle || null, text: label }),
       el('td', { 'data-label': WY + ' value' }, [el('span', { class: 'num-wrap' }, [v, suffix])]),
@@ -514,96 +514,138 @@
     finally { busy(this, false); }
   });
 
-  // ---------- territory representatives (data entry access) ----------
+  // ---------- data entry access: shared PIN + emails by territory ----------
   function suggestPin() {
     var a = new Uint32Array(1), p;
     do { crypto.getRandomValues(a); p = String(a[0] % 1000000).padStart(6, '0'); }
     while (/^(\d)\1{5}$/.test(p) || '01234567890'.indexOf(p) >= 0 || '09876543210'.indexOf(p) >= 0 || p.slice(0, 3) === p.slice(3));
     return p;
   }
-  function repOf(t) { return (DB.reps || []).find(function (r) { return r.tty === t; }); }
+  function entryUrl() { return location.href.replace(/[^/]*$/, 'entry.html'); }
   function drawReps() {
-    var tb = $('rep-body'); if (!tb) return;
-    tb.textContent = '';
-    DB.territories.forEach(function (t) {
-      var r = repOf(t.tty);
-      var name = el('input', { class: 'inp', type: 'text', maxlength: '120', autocomplete: 'off', 'aria-label': 'Representative for ' + t.territory, value: r ? r.rep_name : '', placeholder: 'Name' });
-      var pin = el('input', { class: 'inp pin-new', type: 'text', inputmode: 'numeric', maxlength: '6', autocomplete: 'off', 'aria-label': 'New 6-digit PIN for ' + t.territory, placeholder: r ? 'keep' : '6 numbers' });
-      pin.addEventListener('input', function () { var v = pin.value.replace(/\D/g, '').slice(0, 6); if (v !== pin.value) pin.value = v; });
-      var sug = el('button', { type: 'button', class: 'btn btn-ghost-dark', text: 'Suggest', 'aria-label': 'Suggest a random PIN for ' + t.territory });
-      sug.addEventListener('click', function () { pin.value = suggestPin(); pin.focus(); });
+    var E = DB.entry || { emails: [] };
+    var st = $('pin-status');
+    st.textContent = E.has_pin
+      ? 'Data entry is ON. PIN set ' + when(E.pin_set_at) + (E.pin_set_by ? ' by ' + E.pin_set_by : '') + '.'
+      : 'Data entry is OFF: no PIN is set, so nobody can sign in. Set a PIN to switch it on.';
+    st.className = 'year-status ' + (E.has_pin ? 'pub' : 'draft');
+    $('pin-off').hidden = !E.has_pin;
+    $('pin-save').textContent = E.has_pin ? 'Change PIN' : 'Set PIN';
+
+    var sel = $('ra-tty'), keep = sel.value;
+    while (sel.options.length > 1) sel.remove(1);
+    DB.territories.forEach(function (t) { sel.appendChild(el('option', { value: t.tty, text: t.territory })); });
+    sel.value = keep;
+
+    var tb = $('rep-body'); tb.textContent = '';
+    if (!E.emails.length) tb.appendChild(el('tr', {}, [el('td', { colspan: '5', class: 'empty', text: 'No emails yet. Add the first one above.' })]));
+    E.emails.slice().sort(function (a, b) { return ttyName(a.tty).localeCompare(ttyName(b.tty)) || a.email.localeCompare(b.email); }).forEach(function (r) {
+      var tsel = el('select', { class: 'inp', 'aria-label': 'Territory for ' + r.email });
+      DB.territories.forEach(function (t) { tsel.appendChild(el('option', { value: t.tty, text: t.territory, selected: t.tty === r.tty ? true : null })); });
+      var name = el('input', { class: 'inp', type: 'text', maxlength: '120', value: r.rep_name || '', 'aria-label': 'Name for ' + r.email });
       var state = el('div', { class: 'rep-state' });
-      if (!r) state.append('No access yet');
-      else {
-        if (r.locked_until) state.append(el('span', { class: 'lock', text: 'Locked until ' + when(r.locked_until) }), el('br'));
-        state.append('PIN set ' + (r.pin_set_at ? when(r.pin_set_at) : '—'), el('br'), r.last_login ? 'Last signed in ' + when(r.last_login) : 'Not signed in yet');
-      }
-      var save = el('button', { type: 'button', class: 'btn btn-primary', text: r ? 'Save' : 'Give access' });
-      save.addEventListener('click', function () { saveRep(t, name.value, pin.value, save); });
+      if (r.locked_until) state.append(el('span', { class: 'lock', text: 'Locked until ' + when(r.locked_until) }), el('br'));
+      state.append(r.last_login ? 'Last signed in ' + when(r.last_login) : 'Not signed in yet');
+      var save = el('button', { type: 'button', class: 'btn btn-ghost-dark', text: 'Save', 'aria-label': 'Save changes for ' + r.email });
+      save.addEventListener('click', async function () {
+        if (tsel.value !== r.tty && !confirm('Move ' + r.email + ' from ' + ttyName(r.tty) + ' to ' + ttyName(tsel.value) + '? They will be signed out.')) return;
+        var x = await sb.rpc('admin_save_rep_email', { p_email: r.email, p_tty: tsel.value, p_name: name.value });
+        if (x.error || !x.data.ok) return msg('rep-msg', x.error ? errText(x.error) : x.data.error, 'err');
+        await loadAll(); msg('rep-msg', 'Saved ' + r.email + '.', 'ok');
+      });
       var btns = [save];
-      if (r && r.locked_until) {
-        var un = el('button', { type: 'button', class: 'btn btn-ghost-dark', text: 'Unlock' });
+      var inv = el('button', { type: 'button', class: 'btn btn-ghost-dark', text: 'Copy invitation', 'aria-label': 'Copy an invitation message for ' + r.email });
+      inv.addEventListener('click', function () {
+        var text = 'Hello' + (r.rep_name ? ' ' + r.rep_name : '') + ',\n\nYou can now enter the AZF framework results for ' + ttyName(r.tty) + ' online:\n' + entryUrl() +
+          '\n\nSign in with this email address (' + r.email + ') and the data entry PIN, which the AZF team will share with you separately. You will only see and update the figures for ' + ttyName(r.tty) + '.\n\nPlease keep the PIN private. If you have any questions, reply to this message.\n';
+        copyText(text, 'Invitation for ' + r.email + ' copied (without the PIN). Send the PIN separately.');
+      });
+      btns.push(inv);
+      if (r.locked_until) {
+        var un = el('button', { type: 'button', class: 'btn btn-ghost-dark', text: 'Unlock', 'aria-label': 'Unlock ' + r.email });
         un.addEventListener('click', async function () {
-          var x = await sb.rpc('admin_unlock_rep', { p_tty: t.tty });
+          var x = await sb.rpc('admin_unlock_rep_email', { p_email: r.email });
           if (x.error) return msg('rep-msg', errText(x.error), 'err');
-          await loadAll(); msg('rep-msg', t.territory + ' is unlocked.', 'ok');
+          await loadAll(); msg('rep-msg', r.email + ' is unlocked.', 'ok');
         });
         btns.push(un);
       }
-      if (r) {
-        var rm = el('button', { type: 'button', class: 'btn btn-ghost-dark', text: 'Remove access', 'aria-label': 'Remove data entry access for ' + t.territory });
-        rm.addEventListener('click', async function () {
-          if (!confirm('Remove data entry access for ' + t.territory + ' (' + r.rep_name + ')? Their PIN stops working straight away. Figures they entered stay.')) return;
-          var x = await sb.rpc('admin_remove_rep', { p_tty: t.tty });
-          if (x.error) return msg('rep-msg', errText(x.error), 'err');
-          $('pin-reveal').hidden = true;
-          await loadAll(); msg('rep-msg', 'Access removed for ' + t.territory + '.', 'ok');
-        });
-        btns.push(rm);
-      }
-      tb.appendChild(el('tr', { 'data-tty': t.tty }, [
-        el('th', { scope: 'row', class: 'tname', text: t.territory }),
-        el('td', { 'data-label': 'Representative' }, [name]),
-        el('td', { 'data-label': 'New PIN' }, [el('div', { class: 'rep-btns' }, [pin, sug])]),
+      var rm = el('button', { type: 'button', class: 'btn btn-ghost-dark', text: 'Remove', 'aria-label': 'Remove ' + r.email });
+      rm.addEventListener('click', async function () {
+        if (!confirm('Remove ' + r.email + '? They can no longer sign in. Figures they entered stay.')) return;
+        var x = await sb.rpc('admin_remove_rep_email', { p_email: r.email });
+        if (x.error) return msg('rep-msg', errText(x.error), 'err');
+        await loadAll(); msg('rep-msg', r.email + ' removed.', 'ok');
+      });
+      btns.push(rm);
+      tb.appendChild(el('tr', { 'data-email': r.email }, [
+        el('td', { 'data-label': 'Territory' }, [tsel]),
+        el('th', { scope: 'row', class: 'tname', text: r.email }),
+        el('td', { 'data-label': 'Name' }, [name]),
         el('td', { 'data-label': 'Status' }, [state]),
         el('td', { 'data-label': 'Actions' }, [el('div', { class: 'rep-btns' }, btns)])
       ]));
     });
+    var covered = {}; E.emails.forEach(function (r) { covered[r.tty] = 1; });
+    var missing = DB.territories.filter(function (t) { return !covered[t.tty]; }).map(function (t) { return t.territory; });
+    $('rep-missing').textContent = missing.length ? 'No email yet for: ' + missing.join(', ') + '.' : 'Every territory has at least one email.';
   }
+  function copyText(text, ok) {
+    (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(function () { msg('rep-msg', ok, 'ok'); },
+      function () { msg('rep-msg', 'Could not copy automatically on this device.', 'err'); });
+  }
+  $('pin-new').addEventListener('input', function () { var v = this.value.replace(/\D/g, '').slice(0, 6); if (v !== this.value) this.value = v; });
+  $('pin-suggest').addEventListener('click', function () { $('pin-new').value = suggestPin(); $('pin-new').focus(); });
   var lastPin = null;
-  async function saveRep(t, name, pin, btn) {
-    name = name.trim(); pin = pin.trim();
-    var r = repOf(t.tty);
-    if (!name) return msg('rep-msg', 'Enter the representative’s name for ' + t.territory + '.', 'err');
-    if (!r && !pin) return msg('rep-msg', 'Set a 6-digit PIN for ' + t.territory + ' (or press Suggest).', 'err');
-    if (pin && !/^\d{6}$/.test(pin)) return msg('rep-msg', 'The PIN must be exactly 6 numbers.', 'err');
-    if (r && !pin && r.rep_name === name) return msg('rep-msg', 'Nothing to save for ' + t.territory + '.');
-    if (r && pin && !confirm('Set a new PIN for ' + t.territory + '? The old PIN stops working and ' + r.rep_name + ' is signed out.')) return;
-    btn.disabled = true; msg('rep-msg', 'Saving…');
-    var x = await sb.rpc('admin_set_rep', { p_tty: t.tty, p_name: name, p_pin: pin || null });
-    btn.disabled = false;
-    if (x.error) return msg('rep-msg', errText(x.error), 'err');
-    if (!x.data || !x.data.ok) return msg('rep-msg', (x.data && x.data.error) || 'Could not save.', 'err');
+  $('pin-save').addEventListener('click', async function () {
+    var pin = $('pin-new').value.trim(), had = DB.entry && DB.entry.has_pin;
+    if (!/^\d{6}$/.test(pin)) { $('pin-new').focus(); return msg('pin-msg', 'Enter 6 numbers, or press Suggest.', 'err'); }
+    if (had && !confirm('Change the data entry PIN? Everyone is signed out and needs the new PIN.')) return;
+    this.disabled = true; msg('pin-msg', 'Saving…');
+    var x = await sb.rpc('admin_set_entry_pin', { p_pin: pin });
+    this.disabled = false;
+    if (x.error) return msg('pin-msg', errText(x.error), 'err');
+    if (!x.data.ok) return msg('pin-msg', x.data.error, 'err');
+    $('pin-new').value = ''; lastPin = pin;
     await loadAll();
-    if (pin) {
-      lastPin = { territory: t.territory, name: name, pin: pin };
-      $('pin-reveal-text').textContent = '';
-      $('pin-reveal-text').append('PIN for ', el('strong', { text: name }), ' (' + t.territory + '): ', el('strong', { class: 'pin-big', text: pin }), el('br'),
-        el('span', { class: 'hint-sm', text: 'Share it privately (not in a group chat). It won’t be shown again.' }));
-      $('pin-reveal').hidden = false; $('pin-reveal').focus();
-      msg('rep-msg', 'Saved. ' + t.territory + ' can now enter data.', 'ok');
-    } else msg('rep-msg', 'Saved.', 'ok');
-  }
+    $('pin-reveal-text').textContent = '';
+    $('pin-reveal-text').append('New data entry PIN: ', el('strong', { class: 'pin-big', text: pin }), el('br'),
+      el('span', { class: 'hint-sm', text: 'Share it privately with the registered representatives. It won’t be shown again.' }));
+    $('pin-reveal').hidden = false; $('pin-reveal').focus();
+    msg('pin-msg', had ? 'PIN changed. Everyone has been signed out.' : 'PIN set. Data entry is on.', 'ok');
+  });
+  $('pin-off').addEventListener('click', async function () {
+    if (!confirm('Turn data entry off? The PIN is removed and nobody can sign in until you set a new one.')) return;
+    var x = await sb.rpc('admin_set_entry_pin', { p_pin: null });
+    if (x.error) return msg('pin-msg', errText(x.error), 'err');
+    $('pin-reveal').hidden = true; lastPin = null;
+    await loadAll(); msg('pin-msg', 'Data entry is off.', 'ok');
+  });
   $('pin-copy').addEventListener('click', function () {
     if (!lastPin) return;
-    var url = location.href.replace(/admin\.html.*$/, 'entry.html');
-    var text = 'Hello ' + lastPin.name + ',\n\nYou can now enter the AZF framework results for ' + lastPin.territory + ' online:\n' + url +
-      '\n\n1. Choose "' + lastPin.territory + '" as your territory.\n2. Enter your PIN: ' + lastPin.pin +
-      '\n\nPlease keep the PIN private. After 5 wrong PINs the page locks for 15 minutes. If you have any questions, reply to this message.\n';
-    (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(function () { msg('rep-msg', 'Message copied. Paste it into a private email or chat to the representative.', 'ok'); },
-      function () { msg('rep-msg', 'Could not copy automatically. Select the PIN above and copy it.', 'err'); });
+    var text = 'Hello,\n\nThe AZF framework results can now be entered online:\n' + entryUrl() +
+      '\n\nSign in with your registered email address and this PIN: ' + lastPin +
+      '\nYou will only see and update your own territory\u2019s figures.\n\nPlease keep the PIN private. After 5 wrong PINs the sign-in locks for 15 minutes.\n';
+    (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(function () { msg('pin-msg', 'Message copied. Send it privately (not in a public group).', 'ok'); },
+      function () { msg('pin-msg', 'Could not copy automatically. Select the PIN above and copy it.', 'err'); });
   });
-  $('pin-hide').addEventListener('click', function () { $('pin-reveal').hidden = true; lastPin = null; msg('rep-msg', 'PIN hidden.'); });
+  $('pin-hide').addEventListener('click', function () { $('pin-reveal').hidden = true; lastPin = null; msg('pin-msg', 'PIN hidden.'); });
+  $('rep-add').addEventListener('submit', async function (e) {
+    e.preventDefault();
+    var email = $('ra-email').value.trim().toLowerCase(), tty = $('ra-tty').value, name = $('ra-name').value.trim();
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { $('ra-email').setAttribute('aria-invalid', 'true'); $('ra-email').focus(); return msg('rep-msg', 'Enter a valid email address.', 'err'); }
+    $('ra-email').setAttribute('aria-invalid', 'false');
+    if (!tty) { $('ra-tty').focus(); return msg('rep-msg', 'Choose the territory for ' + email + '.', 'err'); }
+    var ex = (DB.entry.emails || []).find(function (r) { return r.email === email; });
+    if (ex && ex.tty !== tty && !confirm(email + ' is registered for ' + ttyName(ex.tty) + '. Move it to ' + ttyName(tty) + '?')) return;
+    busy(this, true);
+    var x = await sb.rpc('admin_save_rep_email', { p_email: email, p_tty: tty, p_name: name || null });
+    busy(this, false);
+    if (x.error || !x.data.ok) return msg('rep-msg', x.error ? errText(x.error) : x.data.error, 'err');
+    $('ra-email').value = ''; $('ra-name').value = '';
+    await loadAll(); msg('rep-msg', email + ' can now enter data for ' + ttyName(tty) + (DB.entry.has_pin ? '.' : ' once you set the data entry PIN.'), 'ok');
+    $('ra-email').focus();
+  });
 
   // ---------- territories ----------
   function ttyRow(t) {
@@ -680,11 +722,12 @@
   function describe(x) {
     if (x.table_name === 'results') { var d = describeResult(x); return { item: d.item, change: d.change }; }
     var o = x.old_row || {}, n = x.new_row || {};
-    var label = ({ indicators: 'Indicator ', territories: 'Territory ', admins: 'Admin ', zone_totals: 'Zone total ', years: 'Year ', reps: 'Data entry access · ' }[x.table_name] || x.table_name + ' ') + (x.table_name === 'reps' ? ttyName(x.row_key) : (x.row_key || '').replace('|', ', '));
-    if (x.table_name === 'reps') {
-      return { item: label, change: x.action === 'DELETE' ? 'access removed (' + (o.rep_name || '') + ')'
-        : x.action === 'INSERT' ? 'representative ' + n.rep_name + ' added' + (n.pin ? ', PIN set' : '')
-        : [o.rep_name !== n.rep_name ? 'name: ' + o.rep_name + ' → ' + n.rep_name : null, n.pin ? 'new PIN set' : null].filter(Boolean).join('; ') || 'saved' };
+    var label = ({ indicators: 'Indicator ', territories: 'Territory ', admins: 'Admin ', zone_totals: 'Zone total ', years: 'Year ' }[x.table_name] || x.table_name + ' ') + (x.row_key || '').replace('|', ', ');
+    if (x.table_name === 'data_entry') {
+      if (x.row_key === 'PIN') return { item: 'Data entry PIN', change: (n.pin || 'changed') };
+      return { item: 'Data entry · ' + x.row_key, change: x.action === 'DELETE' ? 'removed (was ' + ttyName(o.tty) + ')'
+        : x.action === 'INSERT' ? 'added for ' + ttyName(n.tty) + (n.rep_name ? ' (' + n.rep_name + ')' : '')
+        : [o.tty !== n.tty ? 'territory: ' + ttyName(o.tty) + ' → ' + ttyName(n.tty) : null, (o.rep_name || '') !== (n.rep_name || '') ? 'name: ' + (o.rep_name || '∅') + ' → ' + (n.rep_name || '∅') : null].filter(Boolean).join('; ') || 'saved' };
     }
     if (x.table_name === 'zone_totals' && x.action !== 'UPDATE') { var zr = x.new_row || x.old_row || {}; return { item: label, change: (x.action === 'INSERT' ? 'added ' : 'removed ') + short(zr.value) + (zr.note ? ' (note: ' + short(zr.note) + ')' : '') }; }
     if (x.action === 'INSERT') return { item: label, change: 'added' };

@@ -1,8 +1,9 @@
 /* AZF — territory data entry.
-   A territory representative signs in with their territory and a 6-digit PIN set by an admin.
+   A territory representative signs in with their email (assigned to one territory by an admin)
+   and the shared 6-digit data entry PIN set in the admin console.
    All reads and writes go through database functions (rep_login, rep_data, rep_save) that only
    ever touch the representative's own territory, and only years an admin has opened for entry.
-   Every saved change is recorded in the admin Activity log under "<Territory> representative (<name>)". */
+   Every saved change is recorded in the admin Activity log under "<Territory> · <name> (<email>)". */
 (function () {
   'use strict';
   var $ = function (id) { return document.getElementById(id); };
@@ -53,30 +54,22 @@
   }
 
   // ---------- sign in ----------
-  function loadTerritories() {
-    return fetch(C.supabaseUrl + '/rest/v1/territories?select=tty,territory&order=sort.asc,tty.asc', { headers: { apikey: C.supabaseKey, Authorization: 'Bearer ' + C.supabaseKey } })
-      .then(function (r) { if (!r.ok) throw new Error(); return r.json(); })
-      .catch(function () { return (window.AZF_DATA && window.AZF_DATA.territories) || []; })
-      .then(function (list) {
-        var s = $('tty');
-        list.forEach(function (t) { s.appendChild(el('option', { value: t.tty, text: t.territory })); });
-        try { var last = localStorage.getItem('azf-rep-tty'); if (last) s.value = last; } catch (e) { /* ignore */ }
-      });
-  }
+  try { var lastEmail = localStorage.getItem('azf-rep-email'); if (lastEmail) $('email').value = lastEmail; } catch (e) { /* ignore */ }
   $('show-pin').addEventListener('change', function () { $('pin').type = this.checked ? 'text' : 'password'; });
   $('pin').addEventListener('input', function () { var v = this.value.replace(/\D/g, '').slice(0, 6); if (v !== this.value) this.value = v; });
 
   $('pin-form').addEventListener('submit', function (e) {
     e.preventDefault();
-    var tty = $('tty').value, pin = $('pin').value.trim();
-    $('tty').setAttribute('aria-invalid', tty ? 'false' : 'true');
+    var email = $('email').value.trim().toLowerCase(), pin = $('pin').value.trim();
+    var okEmail = /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email);
+    $('email').setAttribute('aria-invalid', okEmail ? 'false' : 'true');
     $('pin').setAttribute('aria-invalid', /^\d{6}$/.test(pin) ? 'false' : 'true');
-    if (!tty) { $('tty').focus(); return msg('pin-msg', 'Choose your territory.', 'err'); }
+    if (!okEmail) { $('email').focus(); return msg('pin-msg', 'Enter your email address.', 'err'); }
     if (!/^\d{6}$/.test(pin)) { $('pin').focus(); return msg('pin-msg', 'The PIN is 6 numbers.', 'err'); }
     var btn = $('pin-btn'); btn.disabled = true; msg('pin-msg', 'Checking…');
-    rpc('rep_login', { p_tty: tty, p_pin: pin }).then(function (r) {
+    rpc('rep_login', { p_email: email, p_pin: pin }).then(function (r) {
       if (!r.ok) { $('pin').value = ''; $('pin').focus(); return msg('pin-msg', r.error, 'err'); }
-      try { localStorage.setItem('azf-rep-tty', tty); sessionStorage.setItem(KEY, r.token); } catch (x) { /* ignore */ }
+      try { localStorage.setItem('azf-rep-email', email); sessionStorage.setItem(KEY, r.token); } catch (x) { /* ignore */ }
       S.token = r.token; $('pin').value = ''; msg('pin-msg', '');
       return load(true);
     }).catch(function (x) { msg('pin-msg', x.message, 'err'); })
@@ -88,7 +81,7 @@
     try { sessionStorage.removeItem(KEY); } catch (e) { /* ignore */ }
     $('entry').hidden = true; $('who').hidden = true; $('signin').hidden = false;
     msg('pin-msg', reason || '', reason ? 'err' : '');
-    $('tty').focus();
+    $(($('email').value ? 'pin' : 'email')).focus();
   }
   $('sign-out').addEventListener('click', function () {
     if (S.dirty && !confirm('You have unsaved changes. Sign out anyway?')) return;
@@ -102,9 +95,9 @@
       if (!d.ok) return signedOut(d.error);
       S.data = d;
       $('signin').hidden = true; $('entry').hidden = false; $('who').hidden = false;
-      $('who-name').textContent = d.rep_name + ' · ' + d.territory;
+      $('who-name').textContent = d.email + ' · ' + d.territory;
       $('e-tty').textContent = d.territory;
-      $('e-who').textContent = 'Signed in as ' + d.rep_name + ', representative for ' + d.territory + '. You can view and update this territory’s figures only.';
+      $('e-who').textContent = 'Signed in as ' + d.email + ' for ' + d.territory + '. You can view and update this territory’s figures only.';
       var ys = $('e-year'), keep = S.year;
       ys.textContent = '';
       d.years.forEach(function (y) { ys.appendChild(el('option', { value: String(y.year), text: String(y.year) })); });
@@ -156,7 +149,7 @@
     var n = el('input', { class: 'inp', type: 'text', autocomplete: 'off', maxlength: '1000', 'aria-label': label + ' — note', value: r.note || '', 'data-orig': r.note || '' });
     var err = el('span', { class: 'flag flag-err', 'aria-live': 'polite' });
     var suffix = ind.unit === 'pct' ? el('span', { class: 'unit', 'aria-hidden': 'true', text: '%' }) : null;
-    var upd = !r.key ? 'not reported' : (!r.updated_by || r.updated_by === 'postgres') ? 'from the 2026 Excel' : when(r.updated_at) + ' · ' + r.updated_by.split('@')[0];
+    var upd = !r.key ? 'not reported' : (!r.updated_by || r.updated_by === 'postgres') ? 'from the 2026 Excel' : when(r.updated_at) + ' · ' + (r.updated_by.indexOf(' (') > 0 ? r.updated_by.slice(0, r.updated_by.indexOf(' (')) : r.updated_by.split('@')[0]);
     var tr = el('tr', { 'data-key': ind.key, 'data-unit': ind.unit }, [
       el('th', { scope: 'row', class: 'tname', title: ind.full_text || null }, [el('span', { class: 'k', text: ind.key }), ' ' + ind.indicator, el('span', { class: 'unit-hint', text: UNIT[ind.unit] })]),
       el('td', { 'data-label': 'Figure' }, [el('span', { class: 'num-wrap' }, [v, suffix]), err]),
@@ -234,9 +227,9 @@
   });
 
   // ---------- start ----------
-  loadTerritories().then(function () {
+  (function () {
     var t = null;
     try { t = sessionStorage.getItem(KEY); } catch (e) { /* ignore */ }
     if (t) { S.token = t; load(false).catch(function () { signedOut(); }); }
-  });
+  })();
 })();

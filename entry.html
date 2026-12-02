@@ -8,8 +8,8 @@
   <meta name="robots" content="noindex, nofollow">
   <title>Territory data entry — AZF Framework Dashboard</title>
   <link rel="icon" href="assets/img/tsa-shield.png">
-  <link rel="stylesheet" href="assets/css/style.css?v=20261202d">
-  <link rel="stylesheet" href="assets/css/admin.css?v=20261202d">
+  <link rel="stylesheet" href="assets/css/style.css?v=20261202e">
+  <link rel="stylesheet" href="assets/css/admin.css?v=20261202e">
 </head>
 <body class="admin entry">
   <a class="skip-link" href="#main">Skip to main content</a>
@@ -30,13 +30,13 @@
     <!-- ===== Sign in ===== -->
     <section class="signin card" id="signin" aria-labelledby="signin-h">
       <h1 id="signin-h">Territory data entry</h1>
-      <p class="cap">For territory representatives. Choose your territory and enter the 6-digit PIN you received from the AZF team. You can only enter figures for your own territory.</p>
+      <p class="cap">For territory representatives. Sign in with the email address the AZF team registered for your territory and the 6-digit data entry PIN. You will see and update your own territory's figures only.</p>
       <form id="pin-form" novalidate>
-        <label class="lbl" for="tty">Territory</label>
-        <select class="inp" id="tty" required><option value="">Choose your territory…</option></select>
+        <label class="lbl" for="email">Email address</label>
+        <input class="inp" id="email" type="email" autocomplete="email" inputmode="email" required>
         <label class="lbl" for="pin">6-digit PIN</label>
         <input class="inp pin-inp" id="pin" type="password" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" required aria-describedby="pin-hint pin-msg">
-        <p class="hint-sm" id="pin-hint">After 5 wrong PINs the territory is locked for 15 minutes. Forgot your PIN? Ask the AZF team for a new one.</p>
+        <p class="hint-sm" id="pin-hint">After 5 wrong PINs your email is locked for 15 minutes. Forgot the PIN or your email isn't recognised? Contact the AZF team.</p>
         <label class="chk"><input type="checkbox" id="show-pin"> <span>Show PIN</span></label>
         <button class="btn btn-primary" type="submit" id="pin-btn">Sign in</button>
         <p class="msg" id="pin-msg" role="status"></p>
@@ -96,7 +96,7 @@
     </div>
   </footer>
 
-  <script src="assets/js/config.js?v=20261202d"></script>
-  <script src="assets/js/entry.js?v=20261202d"></script>
+  <script src="assets/js/config.js?v=20261202e"></script>
+  <script src="assets/js/entry.js?v=20261202e"></script>
 </body>
 </html>

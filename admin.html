@@ -8,8 +8,8 @@
   <meta name="robots" content="noindex, nofollow">
   <title>Admin console — AZF Framework Dashboard</title>
   <link rel="icon" href="assets/img/tsa-shield.png">
-  <link rel="stylesheet" href="assets/css/style.css?v=20261202d">
-  <link rel="stylesheet" href="assets/css/admin.css?v=20261202d">
+  <link rel="stylesheet" href="assets/css/style.css?v=20261202e">
+  <link rel="stylesheet" href="assets/css/admin.css?v=20261202e">
 </head>
 <body class="admin">
   <a class="skip-link" href="#main">Skip to main content</a>
@@ -257,27 +257,47 @@
         </div>
       </div>
 
-      <!-- Territory representatives -->
+      <!-- Territory data entry access -->
       <div class="panel" role="tabpanel" id="p-rep" aria-labelledby="tab-rep" hidden>
         <div class="card">
-          <h2>Data entry access for territories</h2>
-          <p class="cap">Give one representative per territory a 6-digit PIN. They sign in at the <a href="entry.html" target="_blank" rel="noopener">territory data entry page</a> and can only enter figures for their own territory, for the years ticked "Open for data entry" on the Years tab. Every change they save is recorded in the Activity log as “<em>Territory</em> representative (<em>name</em>)”.</p>
-          <ul class="hint-sm entry-tips">
-            <li>The PIN is shown only once, when you set it. It is stored scrambled, so nobody (not even admins) can read it later. If it is lost, set a new one.</li>
-            <li>Setting a new PIN signs the representative out of any open session. After 5 wrong PINs a territory is locked for 15 minutes; you can unlock it here.</li>
-          </ul>
-          <div class="table-scroll" role="region" aria-label="Territory representatives (scrollable)" tabindex="0">
-            <table class="edit-table rep-table">
-              <caption class="sr-only">Territory representatives</caption>
-              <thead><tr><th scope="col">Territory</th><th scope="col">Representative</th><th scope="col">New PIN</th><th scope="col">Status</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
-              <tbody id="rep-body"></tbody>
-            </table>
+          <h2>Data entry PIN</h2>
+          <p class="cap">Territory representatives sign in at the <a href="entry.html" target="_blank" rel="noopener">territory data entry page</a> with <strong>their email</strong> (registered below) and this <strong>shared 6-digit PIN</strong>. Each email only reaches its own territory, for years ticked "Open for data entry" on the Years tab.</p>
+          <p class="year-status" id="pin-status"></p>
+          <div class="pin-set">
+            <label class="lbl" for="pin-new">New PIN</label>
+            <div class="rep-btns">
+              <input class="inp pin-new" id="pin-new" type="text" inputmode="numeric" maxlength="6" autocomplete="off" aria-describedby="pin-help">
+              <button type="button" class="btn btn-ghost-dark" id="pin-suggest">Suggest</button>
+              <button type="button" class="btn btn-primary" id="pin-save">Set PIN</button>
+              <button type="button" class="btn btn-ghost-dark" id="pin-off">Turn data entry off</button>
+            </div>
+            <p class="hint-sm" id="pin-help">Changing the PIN signs everyone out; they sign in again with the new one. The PIN is shown only once and stored scrambled, so set a new one if it is lost. "Turn data entry off" removes the PIN so nobody can sign in.</p>
           </div>
           <div class="pin-reveal" id="pin-reveal" hidden tabindex="-1">
             <p id="pin-reveal-text"></p>
-            <div class="rep-btns"><button type="button" class="btn btn-primary" id="pin-copy">Copy message for the representative</button><button type="button" class="btn btn-ghost-dark" id="pin-hide">Done, hide PIN</button></div>
+            <div class="rep-btns"><button type="button" class="btn btn-primary" id="pin-copy">Copy message with link and PIN</button><button type="button" class="btn btn-ghost-dark" id="pin-hide">Done, hide PIN</button></div>
           </div>
+          <p class="msg" id="pin-msg" role="status"></p>
+        </div>
+
+        <div class="card">
+          <h2>Emails by territory</h2>
+          <p class="cap">Add the email of each person who enters data, with their territory. Several people can share a territory. Every change they save appears in the Activity log as “<em>Territory</em> · <em>name</em> (<em>email</em>)”. After 5 wrong PINs an email is locked for 15 minutes; you can unlock it here.</p>
+          <form id="rep-add" class="rep-add" novalidate>
+            <div class="fld"><label class="lbl" for="ra-email">Email</label><input class="inp" id="ra-email" type="email" autocomplete="off" required></div>
+            <div class="fld"><label class="lbl" for="ra-name">Name (optional)</label><input class="inp" id="ra-name" type="text" maxlength="120" autocomplete="off"></div>
+            <div class="fld"><label class="lbl" for="ra-tty">Territory</label><select class="inp" id="ra-tty" required><option value="">Choose…</option></select></div>
+            <div class="fld fld-btn"><button class="btn btn-primary" type="submit">Add email</button></div>
+          </form>
           <p class="msg" id="rep-msg" role="status"></p>
+          <div class="table-scroll" role="region" aria-label="Emails by territory (scrollable)" tabindex="0">
+            <table class="edit-table rep-table">
+              <caption class="sr-only">Emails allowed to enter data, by territory</caption>
+              <thead><tr><th scope="col">Territory</th><th scope="col">Email</th><th scope="col">Name</th><th scope="col">Status</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
+              <tbody id="rep-body"></tbody>
+            </table>
+          </div>
+          <p class="hint-sm" id="rep-missing"></p>
         </div>
       </div>
 
@@ -322,7 +342,7 @@
           <p class="cap">Every change to results, indicators, territories and admins is recorded automatically with who made it, when, and the old and new values.</p>
           <div class="log-tools">
             <div class="fld"><label class="lbl" for="log-filter">Show</label>
-              <select class="inp" id="log-filter"><option value="">All changes</option><option value="results" selected>Territory results</option><option value="indicators">Indicators</option><option value="territories">Territories</option><option value="zone_totals">Zone totals</option><option value="years">Years</option><option value="reps">Data entry access</option><option value="admins">Admins</option></select></div>
+              <select class="inp" id="log-filter"><option value="">All changes</option><option value="results" selected>Territory results</option><option value="indicators">Indicators</option><option value="territories">Territories</option><option value="zone_totals">Zone totals</option><option value="years">Years</option><option value="data_entry">Data entry access</option><option value="admins">Admins</option></select></div>
             <div class="fld"><label class="lbl" for="log-who">By</label><select class="inp" id="log-who"><option value="">Anyone</option></select></div>
             <div class="row-btns">
               <button type="button" class="btn btn-ghost-dark btn-sm" id="log-refresh">Refresh</button>
@@ -366,8 +386,8 @@
   </footer>
 
   <script src="assets/vendor/supabase-2.119.2.min.js"></script>
-  <script src="assets/js/config.js?v=20261202d"></script>
-  <script src="assets/js/admin.js?v=20261202d"></script>
-  <script src="assets/js/admin-import.js?v=20261202d"></script>
+  <script src="assets/js/config.js?v=20261202e"></script>
+  <script src="assets/js/admin.js?v=20261202e"></script>
+  <script src="assets/js/admin-import.js?v=20261202e"></script>
 </body>
 </html>

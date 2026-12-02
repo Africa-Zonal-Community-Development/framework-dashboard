@@ -223,3 +223,11 @@ textarea.inp { min-height: 80px; resize: vertical; line-height: 1.45; }
 .pin-reveal { margin-top: 10px; padding: 12px 14px; border: 2px solid var(--up); border-radius: 10px; background: #F0F8F3; }
 .pin-reveal[hidden] { display: none; }
 .pin-reveal strong.pin-big { font-size: 1.5rem; letter-spacing: .25em; font-variant-numeric: tabular-nums; }
+.rep-add { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr) auto; gap: 8px 12px; align-items: end; margin-top: 8px; }
+.rep-add .fld { margin: 0; }
+.pin-set { margin-top: 6px; }
+#p-rep .card + .card { margin-top: 16px; }
+@media (max-width: 760px) { .rep-add { grid-template-columns: 1fr; } }
+#pin-new { max-width: 180px; font-size: 1.2rem; letter-spacing: .3em; font-variant-numeric: tabular-nums; }
+.rep-table th.tname { background: transparent; color: var(--ink); position: static; font-size: .86rem; overflow-wrap: anywhere; }
+.rep-table select.inp { min-width: 160px; }
