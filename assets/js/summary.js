@@ -152,7 +152,10 @@
     document.querySelectorAll('[data-ys]').forEach(function (e) { e.textContent = String(S.year); });
     document.title = '2-page summary — AZF Framework Results ' + D.year;
     var dl = $('dl-pdf');
-    if (dl) { dl.hidden = true; window.AZF_summaryPdf(M, D.year).then(function (pdf) { if (pdf) { dl.href = pdf; dl.setAttribute('download', 'AZF-' + D.year + '-summary.pdf'); dl.hidden = false; } }); }
+    if (dl && window.AZF_wireSummaryDownload && !/[?&]capture=1/.test(location.search)) {
+      dl.hidden = true;
+      window.AZF_wireSummaryDownload({ el: dl, year: function () { return D.year; }, model: M, status: function (t) { dl.textContent = /Preparing/.test(t) ? 'Preparing PDF…' : 'Download PDF'; } });
+    }
     document.body.setAttribute('data-live', M.live ? '1' : '0');
     document.body.setAttribute('data-updated', M.updated || '');
     page1(D); page2(S);

@@ -34,7 +34,7 @@
     { key: '4.1.5', so: '4', tag: 'Outcome 4', label: "People sensitized on gender issues & women's rights" }
   ];
 
-  var D, Y, P, IND, RES, TTY, byKey, ttyBy, val;
+  var D, Y, P, IND, RES, TTY, byKey, ttyBy, val, dlW = null;
   function useYear(y) {
     D = window.AZF_view(M, y); Y = D.year; P = D.prev;
     IND = D.indicators; RES = D.results; TTY = D.territories;
@@ -44,13 +44,7 @@
     document.querySelectorAll('[data-y]').forEach(function (e) { e.textContent = String(Y); });
     document.querySelectorAll('[data-yp]').forEach(function (e) { e.textContent = P ? String(P) : 'previous year'; });
     document.title = 'Africa Zonal Community Development Framework — ' + Y + ' Results';
-    var dl = $('dl-summary'), yy = Y;
-    if (dl) window.AZF_summaryPdf(M, Y).then(function (pdf) {
-      if (yy !== Y) return;
-      dl.href = pdf || 'summary.html?year=' + Y + '&print=1';
-      if (pdf) dl.setAttribute('download', 'AZF-' + Y + '-summary.pdf'); else dl.removeAttribute('download');
-      $('dl-summary-sub').textContent = pdf ? '(PDF)' : '(print or save as PDF)';
-    });
+    if (dlW) dlW.refresh();
   }
   var S = { so: 'all', tty: '', key: '05', only: false, open: null };
   var MOBILE = window.matchMedia('(max-width: 680px)');
@@ -405,6 +399,7 @@
   });
 
   useYear(window.AZF_askedYear());
+  if ($('dl-summary') && window.AZF_wireSummaryDownload) dlW = window.AZF_wireSummaryDownload({ el: $('dl-summary'), year: function () { return Y; }, model: M, status: function (t) { announce(t); } });
   drawYears();
   drawHeader();
   readHash();
