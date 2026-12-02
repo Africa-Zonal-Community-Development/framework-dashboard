@@ -44,12 +44,13 @@
     document.querySelectorAll('[data-y]').forEach(function (e) { e.textContent = String(Y); });
     document.querySelectorAll('[data-yp]').forEach(function (e) { e.textContent = P ? String(P) : 'previous year'; });
     document.title = 'Africa Zonal Community Development Framework — ' + Y + ' Results';
-    var dl = $('dl-summary'), pdf = (window.AZF_CONFIG && window.AZF_CONFIG.summaryPdfs || {})[Y];
-    if (dl) {
-      dl.href = pdf || 'summary.html?year=' + Y;
-      if (pdf) dl.setAttribute('download', ''); else dl.removeAttribute('download');
+    var dl = $('dl-summary'), yy = Y;
+    if (dl) window.AZF_summaryPdf(M, Y).then(function (pdf) {
+      if (yy !== Y) return;
+      dl.href = pdf || 'summary.html?year=' + Y + '&print=1';
+      if (pdf) dl.setAttribute('download', 'AZF-' + Y + '-summary.pdf'); else dl.removeAttribute('download');
       $('dl-summary-sub').textContent = pdf ? '(PDF)' : '(print or save as PDF)';
-    }
+    });
   }
   var S = { so: 'all', tty: '', key: '05', only: false, open: null };
   var MOBILE = window.matchMedia('(max-width: 680px)');

@@ -1,0 +1,71 @@
+name: Update 2-page summary PDF
+
+# Rebuilds assets/AZF-<year>-summary.pdf whenever the published data (or the summary page) changes.
+# Checks every 15 minutes; the quick check needs no browser, so unchanged runs take seconds.
+on:
+  schedule:
+    - cron: '7,22,37,52 * * * *'
+  workflow_dispatch:
+    inputs:
+      force:
+        description: 'Rebuild even if nothing changed'
+        type: boolean
+        default: false
+  push:
+    branches: [main]
+    paths:
+      - summary.html
+      - assets/css/summary.css
+      - assets/css/style.css
+      - assets/js/summary.js
+      - assets/js/data-loader.js
+      - assets/js/stories-content.js
+      - scripts/summary_pdfs.py
+
+permissions:
+  contents: write
+  pages: write
+
+concurrency:
+  group: summary-pdf
+  cancel-in-progress: false
+
+jobs:
+  pdf:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Has anything changed?
+        id: check
+        run: python scripts/summary_pdfs.py --check
+
+      - name: Install browser
+        if: steps.check.outputs.changed == 'true' || inputs.force
+        run: |
+          pip install playwright==1.49.1
+          python -m playwright install --with-deps chromium
+
+      - name: Build PDFs
+        if: steps.check.outputs.changed == 'true' || inputs.force
+        run: python scripts/summary_pdfs.py --build
+
+      - name: Commit and publish
+        if: steps.check.outputs.changed == 'true' || inputs.force
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "azf-summary-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add assets/AZF-*-summary.pdf assets/summary-pdfs.json
+          if git diff --cached --quiet; then echo "Nothing to commit."; exit 0; fi
+          git commit -m "Update 2-page summary PDF from the latest data"
+          git pull --rebase origin main
+          git push origin HEAD:main
+          # Ask GitHub Pages to rebuild straight away (harmless if it already started)
+          gh api -X POST "repos/${{ github.repository }}/pages/builds" >/dev/null || true

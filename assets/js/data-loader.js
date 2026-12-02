@@ -21,18 +21,19 @@
       });
     };
     return Promise.all([
-      get('territories?select=tty,territory,countries&order=sort.asc,tty.asc'),
+      get('territories?select=tty,territory,countries,updated_at&order=sort.asc,tty.asc'),
       get('indicators?select=key,so,er,er_name,indicator,full_text,unit,sdg,global_manual,updated_at&order=sort.asc,key.asc'),
       get('results?select=key,tty,year,value,note,updated_at&limit=50000'),
-      get('years?select=year,published,note&order=year.asc'),
+      get('years?select=year,published,note,updated_at&order=year.asc'),
       get('zone_totals?select=key,year,value,note,updated_at&limit=20000')
     ]).then(function (a) {
       var stamps = [];
-      [a[1], a[2], a[4]].forEach(function (rows) { rows.forEach(function (r) { if (r.updated_at) stamps.push(r.updated_at); }); });
+      [a[0], a[1], a[2], a[3], a[4]].forEach(function (rows) { rows.forEach(function (r) { if (r.updated_at) stamps.push(r.updated_at); }); });
       stamps.sort();
       return normalize({
         version: 2, live: true, source: 'live database',
         built: stamps.length ? stamps[stamps.length - 1].slice(0, 10) : '',
+        updated: stamps.length ? stamps[stamps.length - 1] : '',
         years: a[3], territories: a[0],
         indicators: a[1].map(function (d) { return { key: d.key, so: d.so, er: d.er || '', er_name: d.er_name || '', indicator: d.indicator, full: d.full_text || d.indicator, unit: d.unit, sdg: d.sdg, global_manual: d.global_manual }; }),
         zone: a[4], results: a[2]
@@ -42,7 +43,7 @@
 
   // Accepts the multi-year format (version 2) and the original 2026-only snapshot.
   function normalize(raw) {
-    var M = { live: !!raw.live, source: raw.source || '', built: raw.built || '', territories: raw.territories, indicators: [], zone: {}, results: [], years: [] };
+    var M = { live: !!raw.live, source: raw.source || '', built: raw.built || '', updated: raw.updated || '', territories: raw.territories, indicators: [], zone: {}, results: [], years: [] };
     if (raw.version === 2) {
       M.years = raw.years.map(function (y) { return { year: +y.year, published: !!y.published, note: y.note || null }; });
       M.indicators = raw.indicators.map(function (d) { return Object.assign({}, d, { full: d.full || d.full_text || d.indicator }); });
@@ -107,6 +108,19 @@
       throw new Error('no data');
     });
     return cached;
+  };
+  /* Ready-made 2-page summary PDFs (kept in sync with the data by .github/workflows/summary-pdf.yml).
+     Returns the PDF path for a year only if it was made from the current data; otherwise null,
+     and the page links to the live summary to print or save as PDF instead. */
+  var manifest = null;
+  window.AZF_summaryPdf = function (M, year) {
+    if (!manifest) manifest = fetch('assets/summary-pdfs.json', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : {}; }).catch(function () { return {}; });
+    return manifest.then(function (m) {
+      var p = m && m.pdfs && m.pdfs[year];
+      if (!p) return null;
+      if (M.live && M.updated && m.data_updated && Date.parse(m.data_updated) + 1000 < Date.parse(M.updated)) return null; // data changed since the PDF was made
+      return p + '?v=' + encodeURIComponent((m.hash || '').slice(0, 10));
+    });
   };
   window.AZF_normalize = normalize;
   window.AZF_view = view;

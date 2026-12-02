@@ -151,11 +151,18 @@
     document.querySelectorAll('[data-y]').forEach(function (e) { e.textContent = String(D.year); });
     document.querySelectorAll('[data-ys]').forEach(function (e) { e.textContent = String(S.year); });
     document.title = '2-page summary — AZF Framework Results ' + D.year;
-    var pdf = (window.AZF_CONFIG && window.AZF_CONFIG.summaryPdfs || {})[D.year], dl = $('dl-pdf');
-    if (dl) { if (pdf) dl.href = pdf; else dl.hidden = true; }
+    var dl = $('dl-pdf');
+    if (dl) { dl.hidden = true; window.AZF_summaryPdf(M, D.year).then(function (pdf) { if (pdf) { dl.href = pdf; dl.setAttribute('download', 'AZF-' + D.year + '-summary.pdf'); dl.hidden = false; } }); }
+    document.body.setAttribute('data-live', M.live ? '1' : '0');
+    document.body.setAttribute('data-updated', M.updated || '');
     page1(D); page2(S);
-    var stamp = (D.live ? 'Live figures' : 'Figures') + ' as of ' + new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+    var asOf = M.updated ? new Date(M.updated) : new Date();
+    var stamp = 'Figures as of ' + asOf.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
     $('s-stamp1').textContent = stamp; $('s-stamp2').textContent = stamp;
-    document.body.setAttribute('data-ready', '1');
+    var ready = function () {
+      document.body.setAttribute('data-ready', '1');
+      if (/[?&]print=1/.test(location.search)) setTimeout(function () { window.print(); }, 400);
+    };
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(ready, ready); else ready();
   }, function () { $('s-lede').textContent = 'The figures could not be loaded. Please refresh the page.'; });
 })();

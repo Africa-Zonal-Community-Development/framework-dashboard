@@ -66,6 +66,17 @@ Numbers can be typed as `143468`, `143,468`, `143'468` or `85%`. **Enter** moves
 
 The public dashboard reads the live database, so saved edits appear on the next page load. If the database can't be reached, the page falls back to the bundled snapshot in `data/azf-data.js`.
 
+### 2-page summary PDF (kept in sync automatically)
+
+The workflow `.github/workflows/summary-pdf.yml` keeps the PDFs matched to the data.
+
+- **When it runs:** every 15 minutes it fingerprints the published data and the summary page. The check takes seconds and needs no browser.
+- **When something changed:** it renders `summary.html` for each published year, writes `assets/AZF-<year>-summary.pdf` and `assets/summary-pdfs.json`, commits them, and asks GitHub Pages to republish. Data saved in the admin console therefore reaches the PDF within about 20 minutes.
+- **Until then:** the dashboard compares the PDF's data time with the live data. If the PDF is older, "Download 2-page summary" opens the live summary page to print or save as PDF instead, so nobody downloads out-of-date figures.
+- **Rebuild now:** on GitHub, go to Actions → "Update 2-page summary PDF" → Run workflow (tick "Rebuild even if nothing changed" to force it).
+- **Monthly rebuild:** a rebuild happens at least once a month. This keeps GitHub from pausing the schedule on a quiet repository.
+- **Fonts:** the summary uses bundled fonts (`assets/fonts`, Inter and Gelasio, SIL Open Font License), so the page and the PDF fit two A4 pages on every device.
+
 ### Years (2025 to 2028)
 
 The site holds several years of results. 2025 is the baseline (zone totals only), and 2026, 2027 and 2028 can each hold territory results and zone totals.
