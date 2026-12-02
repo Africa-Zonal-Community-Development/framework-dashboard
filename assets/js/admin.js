@@ -132,13 +132,15 @@
       sb.from('results').select('*').limit(50000),
       sb.from('admins').select('*').order('email'),
       sb.from('years').select('*').order('year'),
-      sb.from('zone_totals').select('*').limit(20000)
+      sb.from('zone_totals').select('*').limit(20000),
+      sb.rpc('admin_list_reps')
     ]);
     var bad = r.find(function (x) { return x.error; });
     if (bad) { alert('Could not load data: ' + errText(bad.error)); return; }
     DB.territories = r[0].data; DB.indicators = r[1].data; DB.allResults = r[2].data; DB.admins = r[3].data;
     DB.years = r[4].data.map(function (y) { return Object.assign({}, y, { year: +y.year }); });
     DB.zone = r[5].data.map(function (z) { return Object.assign({}, z, { year: +z.year }); });
+    DB.reps = r[6].data || [];
     DB.allResults.forEach(function (x) { x.year = +(x.year || 2026); });
     if (!WY || !DB.years.some(function (y) { return y.year === WY; })) {
       var withRes = DB.years.filter(function (y) { return DB.allResults.some(function (x) { return x.year === y.year; }); });
@@ -146,7 +148,7 @@
     }
     useYear(WY, true);
     if (!curKey || !DB.indicators.some(function (d) { return d.key === curKey; })) curKey = DB.indicators.length ? DB.indicators[0].key : null;
-    drawYearBar(); drawIndList(); fillIndForm(); drawResSelect(); drawRes(); drawTty(); drawYears(); drawAdmins();
+    drawYearBar(); drawIndList(); fillIndForm(); drawResSelect(); drawRes(); drawTty(); drawReps(); drawYears(); drawAdmins();
     document.dispatchEvent(new CustomEvent('azf:data'));
   }
   var indByKey = function (k) { return DB.indicators.find(function (d) { return d.key === k; }); };
@@ -300,13 +302,13 @@
   function makeRow(key, tty, label, unit, extraTitle) {
     var r = DB.results.find(function (x) { return x.key === key && x.tty === tty; }) || {};
     var orig = r.value == null ? '' : String(Number(r.value));
-    var v = el('input', { class: 'inp num-inp', type: 'text', inputmode: 'decimal', autocomplete: 'off', 'aria-label': label + ' — 2026 value', value: orig, 'data-orig': orig });
+    var v = el('input', { class: 'inp num-inp', type: 'text', inputmode: 'decimal', autocomplete: 'off', 'aria-label': label + ' — ' + WY + ' value', value: orig, 'data-orig': orig });
     var n = el('input', { class: 'inp', type: 'text', autocomplete: 'off', 'aria-label': label + ' — note', value: r.note || '', 'data-orig': r.note || '' });
     var suffix = unit === 'pct' ? el('span', { class: 'unit', 'aria-hidden': 'true', text: '%' }) : null;
     var upd = !r.key ? 'not reported' : (!r.updated_by || r.updated_by === 'postgres') ? 'imported from Excel' : when(r.updated_at) + ' · ' + r.updated_by.split('@')[0];
     var tr = el('tr', { 'data-key': key, 'data-tty': tty, 'data-exists': r.key ? '1' : '', 'data-unit': unit }, [
       el('th', { scope: 'row', class: 'tname', title: extraTitle || null, text: label }),
-      el('td', { 'data-label': '2026 value' }, [el('span', { class: 'num-wrap' }, [v, suffix])]),
+      el('td', { 'data-label': WY + ' value' }, [el('span', { class: 'num-wrap' }, [v, suffix])]),
       el('td', { 'data-label': 'Note' }, [n]),
       el('td', { 'data-label': 'Last updated', class: 'upd', text: upd })
     ]);
@@ -480,7 +482,8 @@
       var nz = DB.zone.filter(function (z) { return z.year === y.year && z.value != null; }).length;
       tb.appendChild(el('tr', { 'data-year': y.year }, [
         el('th', { scope: 'row', class: 'tname', text: String(y.year) }),
-        el('td', { 'data-label': 'Published' }, [el('label', { class: 'chk' }, [el('input', { type: 'checkbox', checked: y.published ? true : null, 'aria-label': 'Publish ' + y.year + ' on the public dashboard' }), el('span', { text: y.published ? 'Yes' : 'No' })])]),
+        el('td', { 'data-label': 'Published' }, [el('label', { class: 'chk' }, [el('input', { type: 'checkbox', class: 'y-pub', checked: y.published ? true : null, 'aria-label': 'Publish ' + y.year + ' on the public dashboard' }), el('span', { text: y.published ? 'Yes' : 'No' })])]),
+        el('td', { 'data-label': 'Open for data entry' }, [el('label', { class: 'chk' }, [el('input', { type: 'checkbox', class: 'y-open', checked: y.entry_open ? true : null, 'aria-label': 'Let territory representatives enter ' + y.year + ' figures' }), el('span', { text: y.entry_open ? 'Yes' : 'No' })])]),
         el('td', { 'data-label': 'Note' }, [el('input', { class: 'inp', type: 'text', value: y.note || '', 'aria-label': 'Note for ' + y.year })]),
         el('td', { 'data-label': 'Figures entered', class: 'upd', text: nr + ' territory figures · ' + nz + ' zone totals' })
       ]));
@@ -491,8 +494,8 @@
     ev.preventDefault();
     var rows = [];
     $('yrs-body').querySelectorAll('tr').forEach(function (tr) {
-      var y = yearInfo(+tr.dataset.year), pub = tr.querySelector('input[type=checkbox]').checked, note = txtOrNull(tr.querySelector('input[type=text]').value);
-      if (!!y.published !== pub || (y.note || null) !== note) rows.push({ year: y.year, published: pub, note: note });
+      var y = yearInfo(+tr.dataset.year), pub = tr.querySelector('.y-pub').checked, open = tr.querySelector('.y-open').checked, note = txtOrNull(tr.querySelector('input[type=text]').value);
+      if (!!y.published !== pub || !!y.entry_open !== open || (y.note || null) !== note) rows.push({ year: y.year, published: pub, entry_open: open, note: note });
     });
     if (!rows.length) return msg('yrs-msg', 'No changes to save.');
     var goingLive = rows.filter(function (r) { return r.published && !yearInfo(r.year).published; }).map(function (r) { return r.year; });
@@ -502,7 +505,7 @@
     busy(this, true); msg('yrs-msg', 'Saving…');
     try {
       for (var i = 0; i < rows.length; i++) {
-        var r = await sb.from('years').update({ published: rows[i].published, note: rows[i].note }).eq('year', rows[i].year);
+        var r = await sb.from('years').update({ published: rows[i].published, entry_open: rows[i].entry_open, note: rows[i].note }).eq('year', rows[i].year);
         if (r.error) throw r.error;
       }
       await loadAll();
@@ -510,6 +513,97 @@
     } catch (e) { msg('yrs-msg', errText(e), 'err'); }
     finally { busy(this, false); }
   });
+
+  // ---------- territory representatives (data entry access) ----------
+  function suggestPin() {
+    var a = new Uint32Array(1), p;
+    do { crypto.getRandomValues(a); p = String(a[0] % 1000000).padStart(6, '0'); }
+    while (/^(\d)\1{5}$/.test(p) || '01234567890'.indexOf(p) >= 0 || '09876543210'.indexOf(p) >= 0 || p.slice(0, 3) === p.slice(3));
+    return p;
+  }
+  function repOf(t) { return (DB.reps || []).find(function (r) { return r.tty === t; }); }
+  function drawReps() {
+    var tb = $('rep-body'); if (!tb) return;
+    tb.textContent = '';
+    DB.territories.forEach(function (t) {
+      var r = repOf(t.tty);
+      var name = el('input', { class: 'inp', type: 'text', maxlength: '120', autocomplete: 'off', 'aria-label': 'Representative for ' + t.territory, value: r ? r.rep_name : '', placeholder: 'Name' });
+      var pin = el('input', { class: 'inp pin-new', type: 'text', inputmode: 'numeric', maxlength: '6', autocomplete: 'off', 'aria-label': 'New 6-digit PIN for ' + t.territory, placeholder: r ? 'keep' : '6 numbers' });
+      pin.addEventListener('input', function () { var v = pin.value.replace(/\D/g, '').slice(0, 6); if (v !== pin.value) pin.value = v; });
+      var sug = el('button', { type: 'button', class: 'btn btn-ghost-dark', text: 'Suggest', 'aria-label': 'Suggest a random PIN for ' + t.territory });
+      sug.addEventListener('click', function () { pin.value = suggestPin(); pin.focus(); });
+      var state = el('div', { class: 'rep-state' });
+      if (!r) state.append('No access yet');
+      else {
+        if (r.locked_until) state.append(el('span', { class: 'lock', text: 'Locked until ' + when(r.locked_until) }), el('br'));
+        state.append('PIN set ' + (r.pin_set_at ? when(r.pin_set_at) : '—'), el('br'), r.last_login ? 'Last signed in ' + when(r.last_login) : 'Not signed in yet');
+      }
+      var save = el('button', { type: 'button', class: 'btn btn-primary', text: r ? 'Save' : 'Give access' });
+      save.addEventListener('click', function () { saveRep(t, name.value, pin.value, save); });
+      var btns = [save];
+      if (r && r.locked_until) {
+        var un = el('button', { type: 'button', class: 'btn btn-ghost-dark', text: 'Unlock' });
+        un.addEventListener('click', async function () {
+          var x = await sb.rpc('admin_unlock_rep', { p_tty: t.tty });
+          if (x.error) return msg('rep-msg', errText(x.error), 'err');
+          await loadAll(); msg('rep-msg', t.territory + ' is unlocked.', 'ok');
+        });
+        btns.push(un);
+      }
+      if (r) {
+        var rm = el('button', { type: 'button', class: 'btn btn-ghost-dark', text: 'Remove access', 'aria-label': 'Remove data entry access for ' + t.territory });
+        rm.addEventListener('click', async function () {
+          if (!confirm('Remove data entry access for ' + t.territory + ' (' + r.rep_name + ')? Their PIN stops working straight away. Figures they entered stay.')) return;
+          var x = await sb.rpc('admin_remove_rep', { p_tty: t.tty });
+          if (x.error) return msg('rep-msg', errText(x.error), 'err');
+          $('pin-reveal').hidden = true;
+          await loadAll(); msg('rep-msg', 'Access removed for ' + t.territory + '.', 'ok');
+        });
+        btns.push(rm);
+      }
+      tb.appendChild(el('tr', { 'data-tty': t.tty }, [
+        el('th', { scope: 'row', class: 'tname', text: t.territory }),
+        el('td', { 'data-label': 'Representative' }, [name]),
+        el('td', { 'data-label': 'New PIN' }, [el('div', { class: 'rep-btns' }, [pin, sug])]),
+        el('td', { 'data-label': 'Status' }, [state]),
+        el('td', { 'data-label': 'Actions' }, [el('div', { class: 'rep-btns' }, btns)])
+      ]));
+    });
+  }
+  var lastPin = null;
+  async function saveRep(t, name, pin, btn) {
+    name = name.trim(); pin = pin.trim();
+    var r = repOf(t.tty);
+    if (!name) return msg('rep-msg', 'Enter the representative’s name for ' + t.territory + '.', 'err');
+    if (!r && !pin) return msg('rep-msg', 'Set a 6-digit PIN for ' + t.territory + ' (or press Suggest).', 'err');
+    if (pin && !/^\d{6}$/.test(pin)) return msg('rep-msg', 'The PIN must be exactly 6 numbers.', 'err');
+    if (r && !pin && r.rep_name === name) return msg('rep-msg', 'Nothing to save for ' + t.territory + '.');
+    if (r && pin && !confirm('Set a new PIN for ' + t.territory + '? The old PIN stops working and ' + r.rep_name + ' is signed out.')) return;
+    btn.disabled = true; msg('rep-msg', 'Saving…');
+    var x = await sb.rpc('admin_set_rep', { p_tty: t.tty, p_name: name, p_pin: pin || null });
+    btn.disabled = false;
+    if (x.error) return msg('rep-msg', errText(x.error), 'err');
+    if (!x.data || !x.data.ok) return msg('rep-msg', (x.data && x.data.error) || 'Could not save.', 'err');
+    await loadAll();
+    if (pin) {
+      lastPin = { territory: t.territory, name: name, pin: pin };
+      $('pin-reveal-text').textContent = '';
+      $('pin-reveal-text').append('PIN for ', el('strong', { text: name }), ' (' + t.territory + '): ', el('strong', { class: 'pin-big', text: pin }), el('br'),
+        el('span', { class: 'hint-sm', text: 'Share it privately (not in a group chat). It won’t be shown again.' }));
+      $('pin-reveal').hidden = false; $('pin-reveal').focus();
+      msg('rep-msg', 'Saved. ' + t.territory + ' can now enter data.', 'ok');
+    } else msg('rep-msg', 'Saved.', 'ok');
+  }
+  $('pin-copy').addEventListener('click', function () {
+    if (!lastPin) return;
+    var url = location.href.replace(/admin\.html.*$/, 'entry.html');
+    var text = 'Hello ' + lastPin.name + ',\n\nYou can now enter the AZF framework results for ' + lastPin.territory + ' online:\n' + url +
+      '\n\n1. Choose "' + lastPin.territory + '" as your territory.\n2. Enter your PIN: ' + lastPin.pin +
+      '\n\nPlease keep the PIN private. After 5 wrong PINs the page locks for 15 minutes. If you have any questions, reply to this message.\n';
+    (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(function () { msg('rep-msg', 'Message copied. Paste it into a private email or chat to the representative.', 'ok'); },
+      function () { msg('rep-msg', 'Could not copy automatically. Select the PIN above and copy it.', 'err'); });
+  });
+  $('pin-hide').addEventListener('click', function () { $('pin-reveal').hidden = true; lastPin = null; msg('rep-msg', 'PIN hidden.'); });
 
   // ---------- territories ----------
   function ttyRow(t) {
@@ -586,7 +680,12 @@
   function describe(x) {
     if (x.table_name === 'results') { var d = describeResult(x); return { item: d.item, change: d.change }; }
     var o = x.old_row || {}, n = x.new_row || {};
-    var label = ({ indicators: 'Indicator ', territories: 'Territory ', admins: 'Admin ', zone_totals: 'Zone total ', years: 'Year ' }[x.table_name] || x.table_name + ' ') + (x.row_key || '').replace('|', ', ');
+    var label = ({ indicators: 'Indicator ', territories: 'Territory ', admins: 'Admin ', zone_totals: 'Zone total ', years: 'Year ', reps: 'Data entry access · ' }[x.table_name] || x.table_name + ' ') + (x.table_name === 'reps' ? ttyName(x.row_key) : (x.row_key || '').replace('|', ', '));
+    if (x.table_name === 'reps') {
+      return { item: label, change: x.action === 'DELETE' ? 'access removed (' + (o.rep_name || '') + ')'
+        : x.action === 'INSERT' ? 'representative ' + n.rep_name + ' added' + (n.pin ? ', PIN set' : '')
+        : [o.rep_name !== n.rep_name ? 'name: ' + o.rep_name + ' → ' + n.rep_name : null, n.pin ? 'new PIN set' : null].filter(Boolean).join('; ') || 'saved' };
+    }
     if (x.table_name === 'zone_totals' && x.action !== 'UPDATE') { var zr = x.new_row || x.old_row || {}; return { item: label, change: (x.action === 'INSERT' ? 'added ' : 'removed ') + short(zr.value) + (zr.note ? ' (note: ' + short(zr.note) + ')' : '') }; }
     if (x.action === 'INSERT') return { item: label, change: 'added' };
     if (x.action === 'DELETE') return { item: label, change: 'deleted' };

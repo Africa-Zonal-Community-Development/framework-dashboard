@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#02538A">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Territory data entry — AZF Framework Dashboard</title>
+  <link rel="icon" href="assets/img/tsa-shield.png">
+  <link rel="stylesheet" href="assets/css/style.css?v=20261202a">
+  <link rel="stylesheet" href="assets/css/admin.css?v=20261202a">
+</head>
+<body class="admin entry">
+  <a class="skip-link" href="#main">Skip to main content</a>
+  <header class="admin-bar">
+    <div class="wrap admin-bar-in">
+      <p class="brand brand-light"><img src="assets/img/tsa-shield.png" alt="" width="24" height="28"> <span>AZF Framework Dashboard · Territory data entry</span></p>
+      <div class="who" id="who" hidden>
+        <span id="who-name"></span>
+        <button type="button" class="btn btn-ghost" id="sign-out">Sign out</button>
+      </div>
+      <a class="btn btn-ghost" href="index.html">View dashboard</a>
+    </div>
+  </header>
+
+  <main id="main" class="wrap" tabindex="-1">
+    <p class="sr-only" aria-live="polite" id="live"></p>
+
+    <!-- ===== Sign in ===== -->
+    <section class="signin card" id="signin" aria-labelledby="signin-h">
+      <h1 id="signin-h">Territory data entry</h1>
+      <p class="cap">For territory representatives. Choose your territory and enter the 6-digit PIN you received from the AZF team. You can only enter figures for your own territory.</p>
+      <form id="pin-form" novalidate>
+        <label class="lbl" for="tty">Territory</label>
+        <select class="inp" id="tty" required><option value="">Choose your territory…</option></select>
+        <label class="lbl" for="pin">6-digit PIN</label>
+        <input class="inp pin-inp" id="pin" type="password" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" required aria-describedby="pin-hint pin-msg">
+        <p class="hint-sm" id="pin-hint">After 5 wrong PINs the territory is locked for 15 minutes. Forgot your PIN? Ask the AZF team for a new one.</p>
+        <label class="chk"><input type="checkbox" id="show-pin"> <span>Show PIN</span></label>
+        <button class="btn btn-primary" type="submit" id="pin-btn">Sign in</button>
+        <p class="msg" id="pin-msg" role="status"></p>
+      </form>
+    </section>
+
+    <!-- ===== Entry form ===== -->
+    <section id="entry" hidden aria-labelledby="entry-h">
+      <div class="card">
+        <h1 id="entry-h"><span id="e-tty"></span> · results</h1>
+        <p class="cap" id="e-who"></p>
+        <div class="imp-grid entry-top">
+          <div class="fld">
+            <label class="lbl" for="e-year">Year</label>
+            <select class="inp" id="e-year"></select>
+          </div>
+          <div class="fld">
+            <label class="lbl" for="e-so">Show</label>
+            <select class="inp" id="e-so">
+              <option value="">All outcomes</option>
+              <option value="P">Goal &amp; Purpose</option>
+              <option value="1">1 · Education &amp; skills</option>
+              <option value="2">2 · Health &amp; WASH</option>
+              <option value="3">3 · Economic inclusion</option>
+              <option value="4">4 · Safe environments</option>
+            </select>
+          </div>
+        </div>
+        <p class="year-status" id="e-year-status"></p>
+        <ul class="entry-tips hint-sm">
+          <li>Numbers: type the plain number (<code>1250</code>, <code>1,250</code> also works). Percent: 0–100 (<code>85</code> or <code>85%</code>). “Yes = 1” indicators: type <code>1</code> if it applies.</li>
+          <li>Leave a box empty if there is nothing to report. Use the note for the source or anything the AZF team should know.</li>
+          <li>Copy a column of numbers from Excel and paste it into the first box: it fills the boxes below in order.</li>
+          <li>Changed rows turn yellow. Press <strong>Save</strong> when you're done. Every change is recorded with your name.</li>
+        </ul>
+        <div class="table-scroll" role="region" aria-label="Results for your territory (scrollable)" tabindex="0">
+          <table class="edit-table res-table">
+            <caption class="sr-only" id="e-caption">Results for your territory</caption>
+            <thead><tr><th scope="col">Indicator</th><th scope="col">Figure</th><th scope="col">Note (optional)</th><th scope="col" class="upd">Last change</th></tr></thead>
+            <tbody id="e-body"></tbody>
+          </table>
+        </div>
+        <div class="save-bar entry-save">
+          <span class="dirty-count" id="e-dirty" aria-live="polite"></span>
+          <button class="btn btn-primary" type="button" id="e-save" disabled>Save</button>
+          <button class="btn btn-ghost-dark" type="button" id="e-discard" disabled>Discard changes</button>
+        </div>
+        <p class="msg" id="e-msg" role="status"></p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <div class="wrap foot-in">
+      <img src="assets/img/tsa-shield.png" alt="" width="20" height="23">
+      <p>© 2026 Africa Zonal Community Development Framework. All rights reserved.</p>
+    </div>
+  </footer>
+
+  <script src="assets/js/config.js?v=20261202a"></script>
+  <script src="assets/js/entry.js?v=20261202a"></script>
+</body>
+</html>

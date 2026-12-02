@@ -90,6 +90,20 @@ The site holds several years of results. 2025 is the baseline (zone totals only)
 
 Database tables: `years` (year, published), `zone_totals` (key, year, value, note), and `results` (key, tty, year, value, note). The old `indicators.z2025`, `z2026` and `z2026_note` columns are no longer used. They were copied into `zone_totals` and can be dropped later.
 
+### Territory data entry (6-digit PIN)
+
+`entry.html` lets one representative per territory enter that territory's figures and nothing else.
+
+- **Give access:** in the admin console, open **Data entry access**. Enter the representative's name and a 6-digit PIN, typed or from "Suggest", then press Give access. The PIN is shown once and stored only as a bcrypt hash. "Copy message" gives you ready-to-send instructions with the link and the PIN. Setting a new PIN signs the representative out; "Remove access" stops the PIN at once.
+- **Years:** representatives can enter figures only for years ticked **Open for data entry** on the Years tab. Unpublished years stay hidden from the public until an admin publishes them.
+- **Security:**
+  - 5 wrong PINs lock the territory for 15 minutes; admins can unlock it.
+  - 20 wrong PINs from one connection block that connection for an hour.
+  - Sessions last 4 hours from the last activity.
+  - All reads and writes go through database functions (`rep_login`, `rep_data`, `rep_save`), which only touch the representative's own territory and check every figure before saving anything.
+  - The `reps`, `rep_sessions` and `rep_attempts` tables have no direct API access.
+- **Logging:** every saved change appears in the Activity log as "Kenya East representative (Name)".
+
 ### Updating results from Excel
 
 The **Excel import** tab is for bulk updates, such as a territory's late report.

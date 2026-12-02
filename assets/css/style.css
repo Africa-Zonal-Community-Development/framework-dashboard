@@ -298,3 +298,4 @@ h1 { margin: 0 0 6px; color: var(--navy); font-weight: 800; text-transform: uppe
 .zone div.cur dt { color: #DCEAF5; }
 .zone div.cur dd { color: #fff; }
 .kpi-empty .val { color: var(--muted); font-size: 1.4rem; }
+.site-nav .nav-admin + .nav-admin2 { margin-left: 0; }

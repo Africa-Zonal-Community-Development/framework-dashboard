@@ -204,3 +204,22 @@ textarea.inp { min-height: 80px; resize: vertical; line-height: 1.45; }
 .zone-edit th.tname { background: transparent; color: var(--ink); position: static; font-size: .88rem; white-space: nowrap; }
 .zone-edit td .num-inp { max-width: 160px; }
 .zone-edit textarea.inp { min-height: 44px; }
+
+/* Territory data entry */
+.pin-inp { max-width: 220px; font-size: 1.4rem; letter-spacing: .4em; font-variant-numeric: tabular-nums; }
+.entry-top { grid-template-columns: minmax(0, 200px) minmax(0, 320px); justify-content: start; }
+.entry-tips { margin: 8px 0 12px; padding-left: 18px; line-height: 1.5; }
+.res-table th.tname { background: transparent; color: var(--ink); position: static; font-size: .86rem; font-weight: 400; min-width: 240px; }
+.res-table th.tname .k { font-weight: 800; color: var(--navy); }
+.unit-hint { display: block; font-size: .74rem; color: var(--muted); margin-top: 2px; }
+.entry-save { position: sticky; bottom: 0; background: #fff; padding: 10px 0; z-index: 2; }
+.rep-table td, .rep-table th { vertical-align: top; }
+.rep-table .inp { min-height: 40px; }
+.rep-table .pin-new { max-width: 130px; letter-spacing: .2em; font-variant-numeric: tabular-nums; }
+.rep-state { font-size: .8rem; line-height: 1.4; }
+.rep-state .lock { color: #9B2414; font-weight: 700; }
+.rep-btns { display: flex; flex-wrap: wrap; gap: 6px; }
+.rep-btns .btn { min-height: 40px; padding: 6px 12px; font-size: .82rem; }
+.pin-reveal { margin-top: 10px; padding: 12px 14px; border: 2px solid var(--up); border-radius: 10px; background: #F0F8F3; }
+.pin-reveal[hidden] { display: none; }
+.pin-reveal strong.pin-big { font-size: 1.5rem; letter-spacing: .25em; font-variant-numeric: tabular-nums; }
